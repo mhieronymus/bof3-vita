@@ -87,7 +87,7 @@ std::vector<Event> g_queue;
 // ---- the placement file (DIV-0042) ------------------------------------------
 
 std::filesystem::path PlacementPath() {
-#if defined(__ANDROID__) || defined(__APPLE__)
+#if defined(__ANDROID__) || defined(__APPLE__) || defined(BOF3X_VITA)
     // The home (common/home.h): libmain.so's folder is the app's library
     // folder, which the app cannot write (docs/android-round.md 8.3); on
     // macOS the program is in bof3x.app, which is not written to.
@@ -166,6 +166,10 @@ Rect DisplayRect(SDL_DisplayID d) {
 
 // Off Windows, the picture's shape held by SDL while the window is dragged.
 void HoldAspect() {
+#ifdef BOF3X_VITA
+    // The device window is fixed. The renderer fits each view inside it.
+    return;
+#endif
     if (native::SizingFromMessages()) return;
     const float a = static_cast<float>(DisplaySetup_ViewWidth()) / 240.0f;
     if (!SDL_SetWindowAspectRatio(g_window, a, a))
@@ -549,9 +553,13 @@ void* Create(bool borderless) {
 #else
     constexpr SDL_WindowFlags kDensity = SDL_WINDOW_HIGH_PIXEL_DENSITY;
 #endif
+#ifdef BOF3X_VITA
+    g_window = SDL_CreateWindow(kTitle, 960, 544, SDL_WINDOW_FULLSCREEN);
+#else
     g_window = SDL_CreateWindow(kTitle, 640, 480, SDL_WINDOW_HIDDEN | SDL_WINDOW_RESIZABLE | kDensity);
+#endif
     if (!g_window) bof3::Fatal("game_window: SDL_CreateWindow failed: %s", SDL_GetError());
-#if defined(__ANDROID__)
+#if defined(__ANDROID__) || defined(BOF3X_VITA)
     // SDL's Android window takes the focus inside SDL_CreateWindow (its one
     // window always has it: SDL_androidwindow.c), so the focus event reaches
     // Watch while g_window is still null, and is dropped; the activity's own
@@ -561,7 +569,7 @@ void* Create(bool borderless) {
     // and the pad, simpleperf's samples, no frame after the first). The focus the window has is
     // handed on as the event would have been.
     if (SDL_GetWindowFlags(g_window) & SDL_WINDOW_INPUT_FOCUS) {
-        bof3::Log("game_window: the window has the focus from its creation (Android): the activation is posted");
+        bof3::Log("game_window: the window has the focus from its creation: the activation is posted");
         Post({Got::Activate, 1, 0});
     }
 #endif

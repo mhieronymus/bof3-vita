@@ -303,7 +303,7 @@ void Cheats_TriggerUsed(const char* what) {
     bof3::Log("DIV-0275    %s", what);
     if (g_trigger_used) return;
     g_trigger_used = true;
-    bof3::Achievements_CheatChanged();
+    if constexpr (bof3::kAchievementServices) bof3::Achievements_CheatChanged();
 }
 
 bool Cheats_AnyTriggerUsed() { return g_trigger_used; }

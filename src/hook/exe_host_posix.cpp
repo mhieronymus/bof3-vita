@@ -138,8 +138,13 @@
 #define BOF3X_BEFORE_ANY "before any initialiser"
 #endif
 
+#ifdef BOF3X_VITA
+#include "vita/start.h"
+#include <psp2/kernel/threadmgr.h>
+#else
 #if !defined(__x86_64__) && !defined(__aarch64__)
 #error "exe_host_posix.cpp: the Linux exe host is the 64-bit based build alone, written for x86-64 and ARM64 (step 15's floating-point check, os/fp_control.h)"
+#endif
 #endif
 
 namespace bof3 {
@@ -262,6 +267,16 @@ constexpr std::uint32_t kMacPage = 0x4000;
 // low fence. Inside the window nothing can collide - it was born no access
 // and is ours whole - so each range is opened by a protection change
 // (os::MemCommit), and what is not opened stays closed.
+#ifdef BOF3X_VITA
+// No virtual address reservations on Vita. The image, draw pool, stacks,
+// statics and arena share a contiguous block of zeroed storage.
+__attribute__((constructor(101), used)) void PreInitFirst() {
+    static unsigned char storage[vita::windowSize + 4095];
+    image::g_imageAt = image::g_window = (reinterpret_cast<uintptr_t>(storage) + 4095) & ~4095u;
+    SetImageBase(kImageBase);
+    std::memcpy(Place(kPoolVa), draw_pool_room::kStamp, sizeof draw_pool_room::kStamp);
+}
+#else
 void PreInit(int, char**, char** envp) {
     Reserved& r = g_reserved;
     // image::g_ownBase before any initialiser: the four fuzz harnesses' tables
@@ -411,6 +426,7 @@ __attribute__((section(".preinit_array"), used)) void (*g_preinit)(int, char**, 
           static_cast<unsigned long long>(lo), static_cast<unsigned long long>(hi), error, std::strerror(error),
           held.empty() ? "(nothing: it was taken and given back, or the system refused it)" : held.c_str());
 }
+#endif
 
 // --- 7. The switches that need Capcom's code (exe_host.cpp's) ---------------
 
@@ -433,6 +449,7 @@ void RefuseHostedSwitches() {
               "(.stub is the no-access trap). The hosted build is Windows' alone.");
 }
 
+#ifndef BOF3X_VITA
 // --- 8. The fence: the reservations reported --------------------------------
 
 // The largest free run below 16 MB (exe_host.cpp LogLowFreeRun's measure),
@@ -623,6 +640,7 @@ void TrapStub() {
     Log("stub: .stub 0x%08X..0x%08X (VA 0x%08X..0x%08X) is no-access: the trap for a code value that is not bound",
         (unsigned)Img(kStubVa), (unsigned)Img(kStubVa + kStubSize), (unsigned)kStubVa, (unsigned)(kStubVa + kStubSize));
 }
+#endif
 
 // --- 11. The data (exe_host.cpp's OpenExe and CopyData) ----------------------
 
@@ -836,8 +854,10 @@ unsigned SlotGetDriveTypeA(const char*) { return kDriveNoRootDir; }
 // it; the next process with that number unlinks it before it makes its own.
 os::NamedEvent* g_unattendedMarker = nullptr;
 void CloseUnattendedMarker() {
+#ifndef BOF3X_VITA
     if (g_unattendedMarker) os::CloseNamedEvent(g_unattendedMarker);
     g_unattendedMarker = nullptr;
+#endif
 }
 
 // ExitProcess: the log closed and the process ended with the code, the other
@@ -970,6 +990,10 @@ void BindSlots() {
 // value stops here. ARM64 (call 5): FPCR read, logged, and a stop unless its
 // control bits are the default (RequireDefaultFpcr, hook/stackwatch.h); set never.
 void SetX87() {
+#ifdef BOF3X_VITA
+    os::fp::SetFpcr(os::fp::Fpcr() & ~os::fp::kFpcrControl);
+    RequireDefaultFpcr("Vita startup");
+#else
 #if defined(__i386__) || defined(__x86_64__)
     std::uint16_t before = 0, after = 0;
     std::uint32_t mxcsr = 0;
@@ -992,10 +1016,12 @@ void SetX87() {
 #else
 #error "SetX87: the exe host's floating-point check is written for x86 and ARM64 (os/fp_control.h)"
 #endif
+#endif
 }
 
 // --- 4. The hand-off to the launcher (exe_host.cpp's HandOffToLauncher) ------
 
+#ifndef BOF3X_VITA
 void HandOffToLauncher() {
 #if defined(__ANDROID__)
     // No launcher on Android: the start ran its steps in this process and set
@@ -1030,6 +1056,7 @@ void HandOffToLauncher() {
 }
 
 // --- 24. The command line (exe_host.cpp's PastProgramName) -------------------
+#endif
 
 char* PastProgramName(const char* line) {
     const char* p = line ? line : "";
@@ -1075,12 +1102,14 @@ void EngineMain(void* p) {
     entered = true;
     if (!IsExeHost()) Fatal("Engine_Main in the hosted build: only bof3x's start-up calls it");
     // 4. The hand-off to the launcher beside us.
+#ifndef BOF3X_VITA
     HandOffToLauncher();
     if (const int account = Achievements_Account(); account >= 0) {   // BOF3X_RA_ACCOUNT: the sign-in mode, no game
         LogClose();
         std::fflush(nullptr);
         std::_Exit(account);
     }
+#endif
     // 5. The module: the ELF's own (one image, no DLL), found in step 2.
     void* const module = run.module;
     // 1 (the hinstance): Capcom's WinMain received the image's base, which
@@ -1100,15 +1129,23 @@ void EngineMain(void* p) {
     Log("code page: none on this system; the narrow encoding is UTF-8 (os/file.h)");
 
     RefuseHostedSwitches();   // 7
+#ifdef BOF3X_VITA
+    Log("Vita: %d bytes left on the registered engine stack", sceKernelCheckThreadStack());
+    if (std::memcmp(Place(kPoolVa), draw_pool_room::kStamp, sizeof draw_pool_room::kStamp))
+        Fatal("Draw pool overwritten before startup");
+    window::RoomLog();
+#else
     Fence();                  // 8
     CheckLayout();            // 9
     TrapStub();               // 10
+#endif
     CopyData();               // 11
     Rebase();                 // 12
     BindSlots();              // 13
     SoundSdl_Start();         // 14: DIV-0201, the DirectSoundCreate slot 0x5C4014 to our Create
     SetX87();                 // 15
 
+#ifndef BOF3X_VITA
     Crash_Start(module);      // 16
     // 17. The unattended run's marker for tools/recipe_saves.py: a named
     // event bof3x_unattended_<pid> (os/named_event.h; on this system a named
@@ -1128,6 +1165,7 @@ void EngineMain(void* p) {
         g_unattendedMarker = os::CreateNamedEvent(name);
         if (!g_unattendedMarker) Log("unattended: the marker %s could not be made (errno %u)", name, os::LastError());
     }
+#endif
 #endif
     StateHash_SetImageBase(ImageBase());   // 18
     StateHash_BeforeInjects(module);
@@ -1159,7 +1197,9 @@ void EngineMain(void* p) {
     // writes the CRASH lines, then its reporter calls Fatal. Before this step
     // a fault ends by its signal, as one before the filter ends by its
     // exception on Windows.
+#ifndef BOF3X_VITA
     Crash_EndUnhandledAsFatal();
+#endif
     char* const line = PastProgramName(run.line.c_str());   // 24
     Log("Engine_Main: Game_WinMain(%p, null, \"%s\", %d) on the main thread", hinstance, line, show);
     run.code = ::Game_WinMain(hinstance, nullptr, line, show);   // 25
@@ -1229,6 +1269,13 @@ void CheckStartOrder() {
 }  // namespace
 }  // namespace bof3
 
+#ifdef BOF3X_VITA
+int main() {
+    using namespace bof3;
+    vita::Start();
+    SetHost(HostFound{HostKind::Exe, ImageBase(), kTimestamp, kSpan});
+    Run run{reinterpret_cast<void*>(image::g_ownBase), "bof3x", 0};
+#else
 #if defined(__ANDROID__)
 // Android: main's body, called by SDL_main (hook/android_start.cpp) once the
 // start has set the environment, opened the log and moved to the game folder.
@@ -1345,8 +1392,8 @@ int main(int argc, char** argv) {
     if (g_reserved.stack_errno != 0)
         RefuseRange("the main thread's stack at its Windows place (row 3)", Native(kGuardLo), Native(kStackHi),
                     g_reserved.stack_errno);
-
     Run run{module, CommandLine(argc, argv), 0};
+#endif
     if (!os::RunOnPlacedStack(At(kStackLo), At(kStackHi), &EngineMain, &run))
         Fatal("start-up: the switch onto the main thread's placed stack 0x%08X..0x%08X failed, errno %u", (unsigned)kStackLo,
               (unsigned)kStackHi, os::LastError());

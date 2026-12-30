@@ -55,6 +55,9 @@
 #include "hook/detour.h"
 #include "hook/log.h"
 #include "input/bindings.h"
+#ifdef BOF3X_VITA
+#include "vita/options.h"
+#endif
 #include "input/key_codes.h"
 #include "input/key_sdl.h"
 #include "input/pad_sdl.h"
@@ -456,7 +459,11 @@ extern "C" unsigned int __cdecl Pad_Read(void) {
                     "(docs/linux-round.md, R5)");
 #endif
     }
+#ifdef BOF3X_VITA
+    return (KeyboardWord() | PadWord() | vita::TouchButtons()) & 0xFFFFu;
+#else
     return (KeyboardWord() | PadWord()) & 0xFFFFu;
+#endif
 }
 
 void DInput_Inject() {

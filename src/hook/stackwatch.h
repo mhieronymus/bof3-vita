@@ -33,7 +33,7 @@ namespace bof3 {
 // also arms the Task_SetStackBase line and the exit line.
 void StackWatch_Start();
 
-#if defined(__aarch64__)
+#if (defined(__aarch64__) || defined(BOF3X_VITA))
 // ARM64's start-up check (docs/x87-control-word.md 4.1, the owner's call 5,
 // 2026-12-06): logs this thread's FPCR with `who`, and stops unless its
 // control bits are the default (os/fp_control.h kFpcrControl); it sets

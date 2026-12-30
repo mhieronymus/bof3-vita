@@ -630,7 +630,7 @@ extern "C" __attribute__((naked)) void __cdecl Sound_StopMusic(void) {
     __asm__ volatile("jmp *(" BOF3_SYM(SoundRest_g) "+8)");
 #elif defined(__x86_64__)
     __asm__ volatile("jmp *%c0+" BOF3_SYM(SoundRest_g) "(%%rip)" : : "i"(offsetof(sound_rest::Callees, halt)));
-#elif defined(__aarch64__)
+#elif (defined(__aarch64__) || defined(BOF3X_VITA))
     __asm__ volatile(BOF3_A64_TABLE_JUMP(SoundRest_g) : : "i"(offsetof(sound_rest::Callees, halt)));   // register_entry_aarch64.h
 #else
 #error "no callee-table jump for this architecture"
@@ -643,7 +643,7 @@ extern "C" __attribute__((naked)) void __cdecl Sound_ResumeAll(void) {
     __asm__ volatile("jmp *(" BOF3_SYM(SoundRest_g) "+12)");
 #elif defined(__x86_64__)
     __asm__ volatile("jmp *%c0+" BOF3_SYM(SoundRest_g) "(%%rip)" : : "i"(offsetof(sound_rest::Callees, resume)));
-#elif defined(__aarch64__)
+#elif (defined(__aarch64__) || defined(BOF3X_VITA))
     __asm__ volatile(BOF3_A64_TABLE_JUMP(SoundRest_g) : : "i"(offsetof(sound_rest::Callees, resume)));   // register_entry_aarch64.h
 #else
 #error "no callee-table jump for this architecture"
@@ -685,7 +685,7 @@ extern "C" __attribute__((naked)) int __cdecl Sound_MusicPlaying(void) {
     __asm__ volatile("jmp *(" BOF3_SYM(SoundRest_g) "+16)");
 #elif defined(__x86_64__)
     __asm__ volatile("jmp *%c0+" BOF3_SYM(SoundRest_g) "(%%rip)" : : "i"(offsetof(sound_rest::Callees, music_playing)));
-#elif defined(__aarch64__)
+#elif (defined(__aarch64__) || defined(BOF3X_VITA))
     __asm__ volatile(BOF3_A64_TABLE_JUMP(SoundRest_g) : : "i"(offsetof(sound_rest::Callees, music_playing)));   // register_entry_aarch64.h
 #else
 #error "no callee-table jump for this architecture"
@@ -719,6 +719,10 @@ void TickFade();
 void LongTick(const std::uint64_t t[5]) {
     const double per = 1000.0 / static_cast<double>(bof3::os::CounterFrequency());
     const double all = static_cast<double>(t[4] - t[0]) * per;
+#ifdef BOF3X_VITA
+    // The handheld's normal audio pump can take several milliseconds.
+    if (all < 16.0) return;
+#endif
     if (all < 3.0) return;
     const music_seq::Cost c = music_seq::TakeCost();
     bof3::Log("D449        Sound_Tick took %.1f ms in frame %u: the pump %.1f, the ring-out %.1f, the jingle %.1f, the fade %.1f. "
@@ -1196,7 +1200,7 @@ extern "C" void __cdecl LoadMenu_Read(void) {
 
 #pragma clang attribute pop
 
-#if defined(__aarch64__)
+#if (defined(__aarch64__) || defined(BOF3X_VITA))
 // The aarch64 arm, C++ (docs/arm64-linux-round.md 1.3 row 4, A1-e): Capcom's
 // ecx is the first argument register on a 64-bit build - rcx on x86-64 by
 // the Win64 rule, x0 by AAPCS64 - and every caller there is C++ of ours, so

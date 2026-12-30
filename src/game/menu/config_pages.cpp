@@ -25,7 +25,10 @@
 #include "os/os.h"
 #include "render/live_look.h"
 
-#if defined(__ANDROID__) || defined(__APPLE__)
+#ifdef BOF3X_VITA
+#include "vita/options.h"
+#endif
+#if defined(__ANDROID__) || defined(__APPLE__) || defined(BOF3X_VITA)
 #include "common/home.h"
 #endif
 
@@ -51,9 +54,23 @@ void Changed(const char* key, const std::string& value) {
 
 // --- the rows ------------------------------------------------------------------------------
 
-enum class Kind : std::uint8_t { kInterp, kLook, kShape, kFastText, kAutoText, kBlueSkill, kExp, kZenny, kFaerie, kSteal, kLearn, kEnemyInfo };
+enum class Kind : std::uint8_t {
+#ifdef BOF3X_VITA
+    kFast, kBattle, kEncounters,
+#endif
+    kInterp, kLook, kShape, kFastText, kAutoText, kBlueSkill, kExp, kZenny, kFaerie, kSteal, kLearn, kEnemyInfo };
 
+#ifdef BOF3X_VITA
+constexpr Kind kQolRows[] = {Kind::kShape, Kind::kFast, Kind::kBattle, Kind::kEncounters, Kind::kFastText, Kind::kAutoText};
+vita::Option* VitaOption(Kind k) {
+    if (k == Kind::kFast) return &vita::fast;
+    if (k == Kind::kBattle) return &vita::battle;
+    if (k == Kind::kEncounters) return &vita::encounters;
+    return nullptr;
+}
+#else
 constexpr Kind kQolRows[] = {Kind::kInterp, Kind::kLook, Kind::kShape, Kind::kFastText, Kind::kAutoText, Kind::kBlueSkill};
+#endif
 constexpr Kind kCheatRows[] = {Kind::kExp, Kind::kZenny, Kind::kFaerie, Kind::kSteal, Kind::kLearn, Kind::kEnemyInfo};
 
 // The choices' centres, from the options' left edge: the US disc's own, as
@@ -72,9 +89,15 @@ const char* const kLooks[3] = {"PC", "PSX", "CRT"};
 const char* const kAutoSpeeds[4] = {"Off", "Slow", "Med", "Fast"};   // by msgbox::AutoText
 const char* const kNumbers[kMultiplierMost + 1] = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"};
 // The picture's shapes from the narrowest, each with its BOF3X_WIDE number.
+#ifdef BOF3X_VITA
+constexpr unsigned kShapes = 3;
+const char* const kShapeNames[kShapes] = {"4:3", "16:9", "Vita"};
+constexpr unsigned kShapeModes[kShapes] = {0, 1, 2};
+#else
 constexpr unsigned kShapes = 4;
 const char* const kShapeNames[kShapes] = {"4:3", "16:10", "16:9", "21:9"};
 constexpr unsigned kShapeModes[kShapes] = {0, 3, 1, 2};
+#endif
 int ShapeIndex(unsigned mode) {
     for (unsigned i = 0; i < kShapes; ++i)
         if (kShapeModes[i] == mode) return static_cast<int>(i);
@@ -101,6 +124,9 @@ Cheat CheatOf(Kind k) {
 // Why the row cannot change, as the row's words and the banner's line; false
 // when it can. `banner` holds a line made here.
 bool Disabled(Kind k, const char** words, const char** banner) {
+#ifdef BOF3X_VITA
+    if (VitaOption(k)) return false;
+#endif
     static char line[48];
     if (IsCheat(k) || k == Kind::kBlueSkill) {
         // DIV-0255: with the launcher's Protect ranked play box on, no cheat
@@ -206,6 +232,13 @@ Row Describe(Kind k) {
         scroll(label, banner, kNumbers[value]);
     };
     switch (k) {
+#ifdef BOF3X_VITA
+    case Kind::kFast: case Kind::kBattle: case Kind::kEncounters: {
+        const auto& opt = *VitaOption(k);
+        scroll(opt.label, opt.help, opt.choices[opt.index]);
+        break;
+    }
+#endif
     case Kind::kInterp: two("60 FPS", "Smooth motion: 60 frames a second", render::live::InterpNow()); break;
     case Kind::kLook:
         r.label = "Filter";
@@ -264,7 +297,7 @@ const Kind* PageRows(Page page, unsigned* count) {
 void SetCheat(Cheat cheat, const char* key, std::uint32_t value, const std::string& ini) {
     Cheats_Set(cheat, value);
     Changed(key, ini);
-    bof3::Achievements_CheatChanged();
+    if constexpr (bof3::kAchievementServices) bof3::Achievements_CheatChanged();
 }
 
 void ApplyLook(render::live::Look look) {
@@ -299,6 +332,13 @@ void SetAutoText(msgbox::AutoText value) {
 }
 
 bool StepKind(Kind k, int dir) {
+#ifdef BOF3X_VITA
+    if (auto* opt = VitaOption(k)) {
+        opt->step(dir);
+        Changed(opt->key, std::to_string(opt->value()));
+        return true;
+    }
+#endif
     const char* words = nullptr;
     const char* banner = nullptr;
     if (Disabled(k, &words, &banner)) return false;
@@ -338,7 +378,7 @@ bool StepKind(Kind k, int dir) {
         bof3::Log("DIV-0179    an enemy's skill the party can still learn: its name %s (the options pages, DIV-0258)",
                   battle_actions::g_unlearned_blue ? "in blue" : "as the original");
         Changed("unlearned_blue", battle_actions::g_unlearned_blue ? "1" : "0");
-        bof3::Achievements_CheatChanged();   // it ends a ranked run, as a cheat does (DIV-0255)
+        if constexpr (bof3::kAchievementServices) bof3::Achievements_CheatChanged();   // DIV-0255
         return true;
     case Kind::kExp: {
         const std::uint32_t v = StepMultiplier(Cheats_Value(Cheat::Exp), dir, false);
@@ -378,6 +418,14 @@ bool StepKind(Kind k, int dir) {
 // off and every multiplier 1, smooth motion off, the PC's look, the
 // original's text speed and names.
 bool DefaultKind(Kind k) {
+#ifdef BOF3X_VITA
+    if (auto* opt = VitaOption(k)) {
+        if (opt->index == opt->initial) return false;
+        opt->index = opt->initial;
+        Changed(opt->key, std::to_string(opt->value()));
+        return true;
+    }
+#endif
     const char* words = nullptr;
     const char* banner = nullptr;
     if (Disabled(k, &words, &banner)) return false;
@@ -391,8 +439,13 @@ bool DefaultKind(Kind k) {
         ApplyLook(render::live::Look::kPc);
         return true;
     case Kind::kShape:
+#ifdef BOF3X_VITA
+        if (Widescreen_Mode() == 2) return false;
+        SetShape(2);
+#else
         if (Widescreen_Mode() == 0) return false;
         SetShape(0);
+#endif
         return true;
     case Kind::kFastText: return msgbox::g_text_faster ? StepKind(k, 1) : false;
     case Kind::kAutoText:
@@ -428,7 +481,7 @@ bool DefaultKind(Kind k) {
 // The file beside the game program, where the launcher reads and writes it
 // (on Android the home, as the start reads it there).
 std::filesystem::path IniPath() {
-#if defined(__ANDROID__) || defined(__APPLE__)   // macOS: bof3x.app is not written to (common/home.h)
+#if defined(__ANDROID__) || defined(__APPLE__) || defined(BOF3X_VITA)
     return std::filesystem::path(bof3x::HomeDir()) / "bof3x.ini";
 #else
     std::string self;
@@ -589,7 +642,7 @@ void Closing() {
     const std::filesystem::path path = IniPath();
     std::error_code ec;
     const bool there = !path.empty() && std::filesystem::is_regular_file(path, ec);
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(BOF3X_VITA)
     // A home made on the device has no bof3x.ini until something writes one,
     // and there is no launcher to: made here, as Bof3xSettings.java makes it.
     const bool make = !path.empty() && !std::filesystem::exists(path, ec);
@@ -643,3 +696,14 @@ void Closing() {
 }
 
 }  // namespace config_pages
+
+#ifdef BOF3X_VITA
+void config_pages::SaveVitaOptions(unsigned mode, unsigned exp, unsigned zenny) {
+    SetShape(mode);
+    if (exp != Cheats_Value(Cheat::Exp)) SetCheat(Cheat::Exp, "cheat.exp", exp, std::to_string(exp));
+    if (zenny != Cheats_Value(Cheat::Zenny)) SetCheat(Cheat::Zenny, "cheat.zenny", zenny, std::to_string(zenny));
+    for (auto* opt : vita::settings) Changed(opt->key, std::to_string(opt->value()));
+    render::live::SetInterp(vita::output.value() > 30);
+    Closing();
+}
+#endif

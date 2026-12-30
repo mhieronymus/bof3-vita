@@ -9,7 +9,9 @@
 
 #include <cstdlib>
 #include <cstring>
+#ifndef BOF3X_VITA
 #include <dlfcn.h>
+#endif
 #include <errno.h>
 #if defined(__APPLE__)
 #include <climits>
@@ -17,7 +19,7 @@
 #include <mach-o/dyld.h>
 #include <pthread.h>
 #include <string>
-#else
+#elif !defined(BOF3X_VITA)
 #include <sys/syscall.h>
 #endif
 #include <unistd.h>
@@ -88,6 +90,7 @@ std::uint32_t GetEnvW(const wchar_t* name, wchar_t* buf, std::uint32_t cap) {
     return static_cast<std::uint32_t>(w.size());
 }
 
+#ifndef BOF3X_VITA
 #if defined(__APPLE__)
 // macOS (docs/macos-round.md 1.3, seam 4): no /proc/self/exe. dyld's own word
 // for the program's path, _NSGetExecutablePath, which may hold a link or a
@@ -146,6 +149,7 @@ std::uint32_t ThreadId() {
 std::uint32_t ThreadId() { return static_cast<std::uint32_t>(syscall(SYS_gettid)); }
 #endif
 std::uint32_t ProcessId() { return static_cast<std::uint32_t>(getpid()); }
+#endif
 
 std::uint32_t LastError() { return static_cast<std::uint32_t>(errno); }
 

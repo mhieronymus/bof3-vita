@@ -73,6 +73,9 @@ std::wstring MacHome() {
 }  // namespace
 
 std::wstring HomeDir() {
+#ifdef BOF3X_VITA
+    return L"ux0:data/bof3x";
+#else
     std::wstring home;
     wchar_t env[kMaxPath];
     const std::uint32_t n = bof3::os::GetEnvW(L"BOF3X_HOME", env, kMaxPath);
@@ -96,6 +99,7 @@ std::wstring HomeDir() {
     }
     while (home.size() > 3 && (home.back() == L'\\' || home.back() == L'/')) home.pop_back();
     return home;
+#endif
 }
 
 #if defined(__ANDROID__)

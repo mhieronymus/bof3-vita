@@ -45,7 +45,7 @@ template <class Context>
     return c.Rip;
 #elif defined(__aarch64__) && defined(__APPLE__)
     return c.__ss.__pc;   // Darwin's record (*uc_mcontext; crash_posix.cpp)
-#elif defined(__aarch64__)
+#elif defined(__aarch64__) || defined(BOF3X_VITA)
     return c.pc;   // Linux's mcontext_t (sys/ucontext.h; crash_posix.cpp)
 #else
 #error "cpu_context: no program counter for this architecture"
@@ -60,7 +60,7 @@ template <class Context>
     return c.Rsp;
 #elif defined(__aarch64__) && defined(__APPLE__)
     return c.__ss.__sp;   // Darwin's record, as CtxIp
-#elif defined(__aarch64__)
+#elif defined(__aarch64__) || defined(BOF3X_VITA)
     return c.sp;   // Linux's mcontext_t, as CtxIp
 #else
 #error "cpu_context: no stack pointer for this architecture"
@@ -77,7 +77,7 @@ template <class Context>
     c.Rip = ip;
 #elif defined(__aarch64__) && defined(__APPLE__)
     c.__ss.__pc = ip;   // Darwin's record, as CtxIp
-#elif defined(__aarch64__)
+#elif defined(__aarch64__) || defined(BOF3X_VITA)
     c.pc = ip;   // Linux's mcontext_t, as CtxIp
 #else
 #error "cpu_context: no program counter for this architecture"

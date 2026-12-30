@@ -395,8 +395,12 @@ extern "C" char* __cdecl Crt_fgets(char* buf, int n, void* stream) {
 // (a block of the runtime's own heap, or one a caller took from std::malloc).
 namespace {
 
+#ifdef BOF3X_VITA
+constexpr std::size_t kArenaBytes = 32u << 20;
+#else
 constexpr std::size_t kArenaBytes = 256u << 20;   // 60 times the largest file the game reads whole (SND\KARA.DAT, 4.3 MB)
-#if defined(BOF3X_BASED)
+#endif
+#if defined(BOF3X_BASED) && !defined(BOF3X_VITA)
 static_assert(kArenaBytes == bof3::window_layout::kArena.hi - bof3::window_layout::kArena.lo,
               "the arena fills its range of the window (hook/window_layout.h)");
 #endif
@@ -431,7 +435,10 @@ bof3::os::LowArena* OpenArena() {
                     "record needs one) and its heap may lie above 4 GB; the arena cannot be off here");
     if (!on) return nullptr;
     auto* const arena = new bof3::os::LowArena;   // never deleted: blocks are freed up to the process's end
-#if defined(BOF3X_BASED)
+#if defined(BOF3X_VITA)
+    if (!arena->OpenAt(Wide(void*, bof3::window::kRoomHi), kArenaBytes))
+        bof3::Fatal("Cannot open the Vita game heap");
+#elif defined(BOF3X_BASED)
     // Inside the window, at its word 0x80000000 (docs/based-image-design.md
     // 2.2, 2.3 step 7): the range is reserved already, no access, as the
     // whole window is; the arena commits it as it fills. A block's word is

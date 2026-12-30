@@ -193,7 +193,7 @@ extern "C" void __cdecl ScenaCall_Leave8(void) {
 
 // The caller's ecx (Scenario_CallA/B's n & 0xFF on both widths) as the
 // body's argument: a pair by width (docs/x64-asm-policy.md 8 unit 4).
-#if defined(__aarch64__)
+#if (defined(__aarch64__) || defined(BOF3X_VITA))
 // The aarch64 arm, C++ (docs/arm64-linux-round.md 1.3 row 4, A1-e): Capcom's
 // ecx is the first argument register on a 64-bit build - rcx on x86-64, x0
 // by AAPCS64 - and Scenario_CallA / B's aarch64 jump leaves n & 0xFF in w0

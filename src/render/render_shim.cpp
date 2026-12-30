@@ -274,6 +274,16 @@ void CopyRect(Surface* dst, const Coord* dr, const Surface* src, const Coord* sr
     const Coord sw = sr[2] - sr[0], sh = sr[3] - sr[1];
     if (dw <= 0 || dh <= 0 || sw <= 0 || sh <= 0) return;
     const bool same = dst->bpp == src->bpp;
+    if (same && dw == sw && dh == sh && dst->pixels != src->pixels && !(key_src && src->has_color_key)) {
+        const U bytes = dst->bpp / 8;
+        const auto* from = src->pixels + sr[1] * src->pitch + sr[0] * bytes;
+        auto* to = dst->pixels + dr[1] * dst->pitch + dr[0] * bytes;
+        const U row = dw * bytes;
+        if (row == dst->pitch && row == src->pitch) std::memcpy(to, from, row * dh);
+        else for (Coord y = 0; y < dh; ++y)
+            std::memcpy(to + y * dst->pitch, from + y * src->pitch, row);
+        return;
+    }
     for (Coord y = 0; y < dh; ++y) {
         const Coord sy = sr[1] + (dh == sh ? y : y * sh / dh);
         for (Coord x = 0; x < dw; ++x) {

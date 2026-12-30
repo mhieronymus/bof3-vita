@@ -29,6 +29,10 @@ layout.bin
 *.mdf
 *.mds
 *.iso
+*.img
+*.sub
+*.ccd
+*.pbp
 *.bin
 *.cue
 *.chd
@@ -198,6 +202,21 @@ venv/
 *.webp
 !docs/images/
 !docs/images/**
+# Original Vita shell artwork required by cmake/vita.cmake.
+!/vita/sce_sys/icon0.png
+!/vita/sce_sys/pic0.png
+!/vita/sce_sys/livearea/contents/bg.png
+!/vita/sce_sys/livearea/contents/startup.png
+
+# Local Vita packages, device files and crash dumps
+*.vpk
+*.velf
+*.elf
+*.psp2dmp*
+*.core
+eboot.bin
+/ux0/
+/build-vita/
 
 # Notes shared privately with us that must not be published yet: kept beside
 # docs/ on the owner's machine and moved into docs/ when their author agrees.
@@ -211,6 +230,14 @@ docs/gitIgnored/
 
 # Each machine's own environment notes (CLAUDE.md "Environment notes")
 CLAUDE.local.md
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
 
 # The ranked saves' key (docs/achievements-recomp.md 7): written by the release workflow from a secret
 src/game/achievements/ranked_key.inc

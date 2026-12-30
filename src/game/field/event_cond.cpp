@@ -447,7 +447,7 @@ extern "C" void __cdecl Sprite_ProjectA(void) {
         // DIV-0041 (UC2): in the band, drawn after all (BandNote above).
         const int fill = field_frame::g_band_fill >= 0 ? field_frame::g_band_fill : static_cast<int>(Widescreen_Cull());
         if (fill != 0 && x <= 0x140 + margin[0] + fill && x >= -static_cast<int>(margin[1]) - fill &&
-            y <= 0xF0 + margin[2] && y >= -static_cast<int>(margin[3]))
+            y <= 0xF0 + margin[2] + Widescreen_Rows(fill) && y >= -static_cast<int>(margin[3]) - Widescreen_Rows(fill))
             BandNote(rv::Bytes(sprite));
         return;
     }
@@ -898,7 +898,7 @@ extern "C" unsigned char __cdecl Camera_EaseAngleFB(unsigned angle_arg, unsigned
 // so no caller reads eax on either width, but the fuzz compares the
 // passthrough (map_field_objects_fuzz.cpp TestClear40), and the x86_64 half
 // costs one move: the caller's eax as the body's first argument.
-#if defined(__aarch64__)
+#if (defined(__aarch64__) || defined(BOF3X_VITA))
 // The aarch64 arm, C++ (docs/arm64-linux-round.md 1.3 row 4, A1-e): Capcom's
 // eax in and out is, by AAPCS64, x0 - the first argument and the result
 // register at once - so the body gets the x0 the entry was handed and its

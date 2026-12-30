@@ -75,6 +75,12 @@ struct Surface {
     // from and the texture window its 256 x 256 texels tile.
     bool direct_page;
     int page_x, page_y, tile_w, tile_h;
+#ifdef BOF3X_VITA
+    // The particular palette slice used when building this indexed page.
+    // Reusing a released surface clears this along with its other state.
+    std::uint16_t palette[256];
+    U paletteBytes;
+#endif
 };
 
 // Command stream, one frame at a time. kGrab (DIV-0125): copy part of

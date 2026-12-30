@@ -552,6 +552,9 @@ void SaveShot(const Step& s) {
 // has no debt to replay and the frames after the shot are presented as any
 // others.
 void Freeze(const Step& s) {
+#ifdef BOF3X_VITA
+    Fatal("BOF3X_SHOT_WAIT requires a desktop recipe driver");
+#else
     const bool clock = GameClock_Pause();
     SaveShot(s);
     bof3::os::ResetNamedEvent(g_release);
@@ -562,6 +565,7 @@ void Freeze(const Step& s) {
         Log("input       shot %s: no release from the driver in %lu ms; going on", s.text.c_str(),
             static_cast<unsigned long>(kFreezeMs));
     GameClock_Resume();
+#endif
 }
 
 // BOF3X_SHOT_EVERY=N (tools/abc_run.py, docs/abc-harness.md): besides the
@@ -1405,7 +1409,11 @@ void InputScript_Start() {
         // Windows: the auto-reset event Local\bof3x_shot_<pid> (os/named_event.h).
         char name[64];
         std::snprintf(name, sizeof name, "bof3x_shot_%lu", static_cast<unsigned long>(bof3::os::ProcessId()));
+#ifdef BOF3X_VITA
+        Fatal("BOF3X_SHOT_WAIT requires a desktop recipe driver");
+#else
         g_release = bof3::os::CreateNamedEvent(name);
+#endif
         if (!g_release) Fatal("BOF3X_SHOT_WAIT: CreateEvent failed, error %lu", static_cast<unsigned long>(bof3::os::LastError()));
         Log("input       shots freeze the game until released (BOF3X_SHOT_WAIT)");
     }

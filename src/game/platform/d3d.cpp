@@ -191,9 +191,9 @@ void** DeviceBattleDraw() { return Wide(void**, *reinterpret_cast<const volatile
 
 void* MethodBattleDraw(void** device, U offset) { return (*reinterpret_cast<void***>(device))[offset / 4]; }
 
-using Com3 = std::int32_t(__stdcall*)(void*, ::bof3::WordArg, ::bof3::WordArg);
+using Com3 = std::int32_t(__stdcall*)(void*, std::uint32_t, ::bof3::WordArg);
 
-using Com6 = std::int32_t(__stdcall*)(void*, ::bof3::WordArg, ::bof3::WordArg, ::bof3::WordArg, ::bof3::WordArg, ::bof3::WordArg);
+using Com6 = std::int32_t(__stdcall*)(void*, std::uint32_t, std::uint32_t, ::bof3::WordArg, std::uint32_t, std::uint32_t);
 
 std::int32_t SetTextureBattleDraw(battle_draw::U stage, battle_draw::U texture) {
     void** device = DeviceBattleDraw();
@@ -282,13 +282,14 @@ void* Method(void** device, U offset) { return (*reinterpret_cast<void***>(devic
 
 using Com1 = std::int32_t(__stdcall*)(void*);
 
-using Com3 = std::int32_t(__stdcall*)(void*, ::bof3::WordArg, ::bof3::WordArg);
+using Com3 = std::int32_t(__stdcall*)(void*, U, ::bof3::WordArg);
 
-using Com6 = std::int32_t(__stdcall*)(void*, ::bof3::WordArg, ::bof3::WordArg, ::bof3::WordArg, ::bof3::WordArg, ::bof3::WordArg);
+using Com6 = std::int32_t(__stdcall*)(void*, U, U, ::bof3::WordArg, U, U);
 
 std::int32_t SetRenderState(U state, U value) {
     void** device = Device();
-    return reinterpret_cast<Com3>(Method(device, 0x58))(device, state, value);
+    using State = std::int32_t(__stdcall*)(void*, U, U);
+    return reinterpret_cast<State>(Method(device, 0x58))(device, state, value);
 }
 
 std::int32_t SetTexture(U stage, U texture) {
@@ -575,13 +576,14 @@ void* Method(void** object, U offset) { return (*reinterpret_cast<void***>(objec
 
 using Com2 = std::int32_t(__stdcall*)(void*, ::bof3::WordArg);
 
-using Com3 = std::int32_t(__stdcall*)(void*, ::bof3::WordArg, ::bof3::WordArg);
+using Com3 = std::int32_t(__stdcall*)(void*, U, ::bof3::WordArg);
 
-using Com4 = std::int32_t(__stdcall*)(void*, ::bof3::WordArg, ::bof3::WordArg, ::bof3::WordArg);
+using Com4 = std::int32_t(__stdcall*)(void*, U, U, U);
 
-using Com5 = std::int32_t(__stdcall*)(void*, ::bof3::WordArg, ::bof3::WordArg, ::bof3::WordArg, ::bof3::WordArg);
+using Com5 = std::int32_t(__stdcall*)(void*, ::bof3::WordArg, ::bof3::WordArg, U, ::bof3::WordArg);
 
-using Com6 = std::int32_t(__stdcall*)(void*, ::bof3::WordArg, ::bof3::WordArg, ::bof3::WordArg, ::bof3::WordArg, ::bof3::WordArg);
+using Com6 = std::int32_t(__stdcall*)(void*, U, U, ::bof3::WordArg, U, U);
+using Blt = std::int32_t(__stdcall*)(void*, ::bof3::WordArg, ::bof3::WordArg, ::bof3::WordArg, U, ::bof3::WordArg);
 
 std::int32_t SetTexture(U stage, U texture) {
     void** device = Device();
@@ -1126,9 +1128,9 @@ void* Method(void** device, U offset) { return (*reinterpret_cast<void***>(devic
 
 using Com1 = std::int32_t(__stdcall*)(void*);
 
-using Com3 = std::int32_t(__stdcall*)(void*, ::bof3::WordArg, ::bof3::WordArg);
+using Com3 = std::int32_t(__stdcall*)(void*, U, ::bof3::WordArg);
 
-using Com6 = std::int32_t(__stdcall*)(void*, ::bof3::WordArg, ::bof3::WordArg, ::bof3::WordArg, ::bof3::WordArg, ::bof3::WordArg);
+using Com6 = std::int32_t(__stdcall*)(void*, U, U, ::bof3::WordArg, U, U);
 
 // kVertices: now D3d_Vertices (symbols.toml). D3d_Vertices: 4 x D3DTLVERTEX
 // kScaleX: now D3d_ScaleX (symbols.toml).
@@ -1250,7 +1252,7 @@ void** Device() { return Wide(void**, *reinterpret_cast<const volatile std::uint
 
 void* Method(void** device, U offset) { return (*reinterpret_cast<void***>(device))[offset / 4]; }
 
-using Com6 = std::int32_t(__stdcall*)(void*, ::bof3::WordArg, ::bof3::WordArg, ::bof3::WordArg, ::bof3::WordArg, ::bof3::WordArg);
+using Com6 = std::int32_t(__stdcall*)(void*, U, U, ::bof3::WordArg, U, U);
 
 unsigned char* Vertex(U i) { return At(::bof3::Img(D3d_Vertices_addr) + i * 0x20); }
 
@@ -1389,6 +1391,23 @@ void PutWord(U address, U v) {
     std::memcpy(p, &w, sizeof w);
 }
 
+// In a based image the low bits of a native pointer need not equal
+// the original word (Vita). Pass flags through the variadic surface
+// methods as scalars, without adding the image's address.
+#ifdef BOF3X_VITA
+struct SurfaceFlags {
+    U value;
+    constexpr SurfaceFlags(U v) : value(v) {}
+    operator ::bof3::WordArg() const {
+        ::bof3::WordArg arg(0u);
+        arg.v = value;
+        return arg;
+    }
+};
+#else
+using SurfaceFlags = U;
+#endif
+
 // One COM call: slot `offset` of the object's vtable, stdcall, `this` first.
 #if defined(BOF3X_BASED)
 template <class> using ArgOf = ::bof3::WordArg;
@@ -1410,13 +1429,13 @@ constexpr U kRelease = 0x08, kBlt = 0x14, kLock = 0x64, kSetColorKey = 0x74, kUn
 
 constexpr U kBeginScene = 0x24, kEndScene = 0x28;   // IDirect3DDevice3
 
-constexpr U kLockWait = 1;                           // DDLOCK_WAIT
+constexpr SurfaceFlags kLockWait = 1;                // DDLOCK_WAIT
 
-constexpr U kBltWait = 0x1000000;                    // DDBLT_WAIT
+constexpr SurfaceFlags kBltWait = 0x1000000;         // DDBLT_WAIT
 
-constexpr U kBltColorFillWait = 0x1000400;           // DDBLT_COLORFILL | DDBLT_WAIT
+constexpr SurfaceFlags kBltColorFillWait = 0x1000400; // DDBLT_COLORFILL | DDBLT_WAIT
 
-constexpr U kSrcBltKey = 8;                          // DDCKEY_SRCBLT
+constexpr SurfaceFlags kSrcBltKey = 8;               // DDCKEY_SRCBLT
 
 void* const kNoRect = nullptr;
 
@@ -1551,11 +1570,11 @@ template <typename... A> std::int32_t Com(U object, U offset, A... args) {
 constexpr U kQueryInterface = 0x00, kBlt = 0x14, kCreateSurface = 0x18, kLock = 0x64, kSetColorKey = 0x74,
             kUnlock = 0x80;
 
-constexpr U kLockWait = 1;             // DDLOCK_WAIT
+constexpr tex_cells::SurfaceFlags kLockWait = 1;             // DDLOCK_WAIT
 
-constexpr U kBltWait = 0x1000000;      // DDBLT_WAIT
+constexpr tex_cells::SurfaceFlags kBltWait = 0x1000000;      // DDBLT_WAIT
 
-constexpr U kSrcBltKey = 8;            // DDCKEY_SRCBLT
+constexpr tex_cells::SurfaceFlags kSrcBltKey = 8;            // DDCKEY_SRCBLT
 
 constexpr void* kNoRect = nullptr;     // Lock's RECT *: the whole surface
 
@@ -2153,7 +2172,7 @@ void D3d_AfterDraw() {
     const d3d_rest::U src_rect[4] = {0, 0, 0x140, 0xF0};
     void** source = SurfaceAt(::bof3::Img(D3d_CaptureSurface_addr));
     void** texture = SurfaceAt(::bof3::Img(D3d_CaptureTexSurface_addr));
-    reinterpret_cast<d3d_rest::Com6>(d3d_rest::Method(texture, 0x14))(texture, d3d_rest::Addr(dst_rect), d3d_rest::Addr(source), d3d_rest::Addr(src_rect), 0x1000000, 0);
+    reinterpret_cast<d3d_rest::Blt>(d3d_rest::Method(texture, 0x14))(texture, d3d_rest::Addr(dst_rect), d3d_rest::Addr(source), d3d_rest::Addr(src_rect), 0x1000000, 0);
     D3d_CaptureReady = 1;
 }
 
@@ -2429,6 +2448,25 @@ std::int32_t D3d_BindTexture(unsigned tpage, unsigned clut) {
     return d3d_draw::SetTexture(0, texture);
 }
 
+#ifdef BOF3X_VITA
+namespace {
+// A row generation covers many palettes. A cycling palette can otherwise
+// force unrelated 256x256 textures to be rebuilt and uploaded every tick.
+bool VitaPalette(unsigned surfaceWord, unsigned mode, unsigned clut, const void* colors, bool save) {
+    if (!surfaceWord || mode > 1 || FormatGfxClut().bytes_per_pixel != 2) return false;
+    const unsigned entries = mode == 0 ? 16 : 256;
+    if ((clut & 63) * 16 + entries > 1024) return false;
+    auto* surface = Wide(render::Surface*, surfaceWord);
+    const auto bytes = entries * sizeof(std::uint16_t);
+    if (save) {
+        std::memcpy(surface->palette, colors, bytes);
+        surface->paletteBytes = bytes;
+    }
+    return surface->paletteBytes == bytes && !std::memcmp(surface->palette, colors, bytes);
+}
+}
+#endif
+
 // 0x5A0080. Builds the first free entry (state byte 0) of Gfx_TexCache page
 // `page` from VRAM: 256 x 256 texels of the window Gfx_TexCacheKey (x, y, w, h)
 // names, in colour mode `mode`, through CLUT `clut` unless mode bit 1 (direct).
@@ -2521,6 +2559,9 @@ std::uint32_t D3d_BuildPageTexture(int page, int clut, int mode) {
         }
         tex_page::Rect rect = {0, 0, 0x100, 0x100};
         tex_page::Com(tex_page::Long(surface_slot), tex_page::kBlt, &rect, tex_page::Long(::bof3::Img(tex_page::kStage.v)), &rect, tex_page::kBltWait, 0u);
+#ifdef BOF3X_VITA
+        if (table) VitaPalette(tex_page::Long(surface_slot), m, clut, table, true);
+#endif
         result = tex_page::Long(entry + 0x14);
     }
     tex_page::At(entry)[0] = 1;
@@ -2587,6 +2628,9 @@ void D3d_RefreshPageTexture(int page, int slot) {
         tex_page::g.convert4(desc.Surface(), tex_page::At(src), table, tex_page::Short(entry + 0xC), tex_page::Short(entry + 0xE), static_cast<int>(desc.Pitch()));
     tex_page::Com(tex_page::Long(locked), tex_page::kUnlock, 0u);
     if (!software) tex_page::Com(tex_page::Long(entry + 0x10), tex_page::kBlt, &rect, tex_page::Long(::bof3::Img(tex_page::kStage.v)), &rect, tex_page::kBltWait, 0u);
+#ifdef BOF3X_VITA
+    if (!software) VitaPalette(tex_page::Long(entry + 0x10), mode, tex_page::Word(tex_page::At(entry + 2)), table, true);
+#endif
     tex_page::PutLong(entry + 4, Generation(::bof3::Img(tex_page::kClutRows.v) + (tex_page::Word(tex_page::At(entry + 2)) >> 6) * 8));
 }
 
@@ -2614,7 +2658,18 @@ extern "C" int __cdecl Gfx_TexCacheFind(int page, int clut, int mode) {
         }
         if (static_cast<int>(e.clut) != clut) continue;
         struct Row { std::uint32_t generation; ::bof3::Slot32<void> pixels; };   // gfx_clut.cpp's ClutRow: 8 bytes on every width
-        if (e.generation != reinterpret_cast<const Row*>(Gfx_ClutRows)[clut >> 6].generation) e.state = 2;
+        const auto generation = reinterpret_cast<const Row*>(Gfx_ClutRows)[clut >> 6].generation;
+        if (e.generation != generation) {
+#ifdef BOF3X_VITA
+            // State 2 can also mean the texture indices changed. Always
+            // refresh those, even when the palette itself is identical.
+            if (e.state == 1 && e.mode < 2 && !(Gfx_RenderFlags & 1) &&
+                VitaPalette(Low32(static_cast<ComObject*>(e.a)), e.mode, clut, Gfx_ClutPixels(clut), false))
+                e.generation = generation;
+            else
+#endif
+                e.state = 2;
+        }
         return i;
     }
     return kPerPage;
@@ -3023,7 +3078,8 @@ std::int32_t D3d_DrawGlyph(const unsigned char* prim) {
     glyph_draw::g.set_blend(prim[7], 0);
     glyph_draw::g.set_shade(1);
     void** device = glyph_draw::Device();
-    reinterpret_cast<glyph_draw::Com3>(glyph_draw::Method(device, 0x58))(device, 0x1B, 0);   // SetRenderState(ALPHABLENDENABLE, FALSE)
+    using State = std::int32_t(__stdcall*)(void*, std::uint32_t, std::uint32_t);
+    reinterpret_cast<State>(glyph_draw::Method(device, 0x58))(device, 0x1B, 0);   // SetRenderState(ALPHABLENDENABLE, FALSE)
     device = glyph_draw::Device();
     // DrawPrimitive(D3DPT_TRIANGLESTRIP, D3DFVF_TLVERTEX, vertices, 4, 0); its
     // result is the handler's (the caller 0x59F1B4 does not read it).

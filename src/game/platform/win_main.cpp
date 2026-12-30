@@ -209,7 +209,11 @@ void WinMain_Inject() {
         PatchImport(::bof3::Img(Imp_TerminateProcess_addr), g_real_terminate, &TracedTerminateProcess);
         PatchImport(::bof3::Img(Imp_PostQuitMessage_addr), g_real_post_quit, &TracedPostQuitMessage);
         PatchImport(::bof3::Img(PsxRest_ImportMessageBoxA_addr), g_real_message_box, &TracedMessageBoxA);
+#ifdef BOF3X_VITA
+        bof3::Fatal("exittrace: no breakpoint handler on Vita");
+#else
         if (!bof3::Crash_WatchBreaks(TracedBreak)) bof3::Fatal("exittrace: no vectored handler");
+#endif
         bof3::Log("exittrace   ExitProcess, TerminateProcess, PostQuitMessage and MessageBoxA log their callers; "
                   "breakpoints and single steps no handler took are logged");
     }

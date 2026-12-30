@@ -30,6 +30,9 @@
 #include <cstdint>
 
 namespace config_pages {
+#ifdef BOF3X_VITA
+void SaveVitaOptions(unsigned mode, unsigned exp, unsigned zenny);
+#endif
 
 enum class Page : std::uint8_t { kConfig, kQol, kCheat };
 

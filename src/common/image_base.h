@@ -38,7 +38,7 @@
 // build: compile-only from stage B, linked and run from stage C, and every
 // 64-bit build since stage D (docs/wide-image-stage-d.md). Only a
 // 64-bit build can be based.
-#if defined(BOF3X_BASED) && UINTPTR_MAX <= 0xFFFFFFFFu
+#if defined(BOF3X_BASED) && UINTPTR_MAX <= 0xFFFFFFFFu && !defined(BOF3X_VITA)
 #error "BOF3X_BASED is a 64-bit build: the 32-bit build's words are its addresses (docs/based-image-design.md 3)"
 #endif
 #if defined(BOF3X_BASED)
@@ -210,6 +210,11 @@ template <class P>
                   "OwnCode(&f) (docs/based-image-design.md 10, item 12a)");
     if (!p) return 0;
     const auto v = reinterpret_cast<std::uintptr_t>(p);
+#ifdef BOF3X_VITA
+    // On ARMv7 the base has nonzero low bits. Use modular subtraction,
+    // the inverse of WidenWord, including for pointers outside the image.
+    return v - image::g_window;
+#else
     if ((v >> 32) != (image::g_window >> 32))
         Fatal("%s:%u %s: %p lies outside the window 0x%llX..0x%llX, where no word of the game can name it "
               "(docs/based-image-design.md 3.2)",
@@ -217,6 +222,7 @@ template <class P>
               static_cast<unsigned long long>(image::g_window),
               static_cast<unsigned long long>(image::g_window) + 0x100000000ull);
     return static_cast<std::uint32_t>(v);
+#endif
 }
 #elif UINTPTR_MAX > 0xFFFFFFFFu
 // A 64-bit compile that is not based (the launcher, above at Fatal): declared,
@@ -234,7 +240,7 @@ std::uint32_t Low32(P p, const char* file = __builtin_FILE(), unsigned line = __
 // the hook files, the render shim), and the builds must read one spelling
 // (measured: 4,755 "use of undeclared identifier 'Low32'" in 311 objects of
 // the first x86_64 compile of the narrowed tree, 2026-11-01).
-#if UINTPTR_MAX > 0xFFFFFFFFu
+#if UINTPTR_MAX > 0xFFFFFFFFu || defined(BOF3X_VITA)
 using ::bof3::Low32;
 #endif
 
@@ -249,10 +255,12 @@ namespace bof3 {
 // there and lies inside it: docs/based-image-design.md 5.3).
 #if defined(BOF3X_BASED)
 [[gnu::always_inline]] inline void* LowBlock(void* p, unsigned bytes, const char* function = __builtin_FUNCTION()) {
+#ifndef BOF3X_VITA
     if (p && (reinterpret_cast<std::uintptr_t>(p) >> 32) != (image::g_window >> 32))
         Fatal("%s: a heap block of %u bytes at %p lies outside the window 0x%llX, where no word of the game can "
               "name it (docs/based-image-design.md 5.3: the arena lies inside the window)",
               function, bytes, p, static_cast<unsigned long long>(image::g_window));
+#endif
     return p;
 }
 #elif UINTPTR_MAX > 0xFFFFFFFFu

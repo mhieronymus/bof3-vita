@@ -24,7 +24,7 @@
 
 #include "hook/log.h"
 
-#if defined(__aarch64__)
+#if (defined(__aarch64__) || defined(BOF3X_VITA))
 #define BOF3_IDIV_SITE \
     , const char* idiv_file = __builtin_FILE(), unsigned idiv_line = __builtin_LINE(), const char* idiv_fn = __builtin_FUNCTION()
 #define BOF3_IDIV_SITE_ARGS idiv_file, idiv_line, idiv_fn

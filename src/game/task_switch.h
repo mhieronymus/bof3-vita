@@ -55,6 +55,8 @@
 #include "game/task_switch_x86_64.h"
 #elif defined(__aarch64__)
 #include "game/task_switch_aarch64.h"
+#elif defined(BOF3X_VITA)
+#include "game/task_switch_armv7.h"
 #else
 #error "task_switch: no switch for this architecture (i686, x86_64 and aarch64 have one; docs/x64-build-design.md 7.5)"
 #endif

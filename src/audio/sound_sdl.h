@@ -16,6 +16,12 @@
 #pragma once
 
 #include <cstdint>
+#ifdef BOF3X_VITA
+namespace bof3 {
+void VitaPauseAudio(bool pause);
+unsigned VitaAudioQueueMs();
+}
+#endif
 
 namespace bof3 {
 

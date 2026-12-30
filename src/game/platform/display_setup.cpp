@@ -110,11 +110,16 @@ unsigned DisplaySetup_ScaleForClient(unsigned cw, unsigned ch) {
 }
 
 unsigned DisplaySetup_ScaleForView(unsigned view_w, unsigned cw, unsigned ch) {
+#ifdef BOF3X_VITA
+    // Keep vertices at 2x even when fitting the smaller views to 544 rows.
+    return 2;
+#else
     if (DisplaySetup_Snap()) return FitScale(view_w, cw, ch);
     U k = (ch + 239) / 240;   // the smallest k whose 240k covers the height: shrunk to fit, never enlarged
     if (k < 1) k = 1;
     if (k > kMaxScale) k = kMaxScale;
     return k;
+#endif
 }
 
 namespace {

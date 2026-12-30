@@ -1,4 +1,49 @@
-# Breath of Fire III — PC Port
+# Breath of Fire III for PS Vita
+
+**v0.9 · Experimental** · [Install](docs/vita.md#install) · [Controls](docs/vita.md#controls-and-settings) · [Build the VPK](docs/vita.md#build-from-the-repository-root)
+
+Play *Breath of Fire III* on a homebrew-enabled Vita using your own
+PlayStation, PSP or original Chinese PC copy. This native Vita port builds
+on [kerokline's PC project](https://github.com/kerokline/BreathOfFire3PCPort).
+
+## What you can change
+
+- **See more of the map.** Vita mode fills the 960 × 544 screen with extra
+  scenery on all four sides. You can also choose 16:9 or the original 4:3.
+- **Speed up travel and battles.** Hold the right stick to the right for
+  up to 4× speed. Set a separate battle speed for every fight.
+- **Adjust the grind.** Reduce or disable random encounters and set EXP
+  and Zenny rewards separately. Story battles still happen.
+- **Tune the picture.** Choose the resolution, soften jagged edges, reduce
+  wobble or enable smoother motion with up to 60 FPS interpolated output.
+
+Push the **right stick up** or press **Start + Select** to open Vita Options.
+Press **Cross** or **Circle** to save and resume.
+
+## Get started
+
+1. Use the [desktop launcher](docs/install_process.md#playing-the-release)
+   to import your copy. Start the game on your computer once to check it.
+2. Back up `ux0:data/bof3x/` if it exists. Copy the complete `game` and
+   `cache` folders into it. The renderer needs your own `libshacccg.suprx`
+   in `ur0:data/` or `ur0:data/external/`.
+3. [Build `bof3x.vpk`](docs/vita.md#build-from-the-repository-root)
+   and install it with VitaShell. The package contains the engine only.
+
+## How far has it been tested?
+
+The tested scenes run at 30 FPS. On a physical Vita, the German release
+completed the first mine battle with Whelp Breath at both 1× and 4×.
+**A full playthrough is still pending.** Expanded views can reveal gaps
+at map edges. Play is offline, and loading a ranked save makes it Casual.
+
+See the [Vita guide](docs/vita.md) for settings, troubleshooting and test
+results. Keep game files, saves and crash dumps private.
+
+<details>
+<summary>Original PC project: desktop instructions, background and credits</summary>
+
+## Breath of Fire III — PC Port
 
 <a href="https://recomplauncher.com/game/breathoffire3pcport"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
@@ -235,6 +280,8 @@ won't be done.
 
 - [**ScrubOasis**](https://github.com/ScrubOasis) - Your playtesting and brainstorming were
   an incalculable help, thank you!
+
+</details>
 
 ## Legal
 

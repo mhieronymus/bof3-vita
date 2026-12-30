@@ -264,9 +264,10 @@ void Cover() {
     // The draws' own coordinates: game x and y times D3d_ScaleX / Y, x from
     // the 320-wide view's left edge (the scene shader adds the band).
     const float kx = D3d_ScaleX, ky = D3d_ScaleY;
-    const float band = static_cast<float>(c), keep = static_cast<float>(f), bottom = 240.0f * ky;
-    render::AppendFill(-band * kx, 0.0f, -keep * kx, bottom, 0xFF000000u);
-    render::AppendFill((320.0f + keep) * kx, 0.0f, (320.0f + band) * kx, bottom, 0xFF000000u);
+    const float band = static_cast<float>(c), keep = static_cast<float>(f);
+    const float top = (0.0f - Widescreen_Rows(c)) * ky, bottom = (240.0f + Widescreen_Rows(c)) * ky;
+    render::AppendFill(-band * kx, top, -keep * kx, bottom, 0xFF000000u);
+    render::AppendFill((320.0f + keep) * kx, top, (320.0f + band) * kx, bottom, 0xFF000000u);
 }
 
 void Inject() {

@@ -1013,7 +1013,7 @@ extern "C" void __cdecl Area_Enter(unsigned area, int x, int z, unsigned flags) 
             Cond_ByteFA = 0x11;
         }
         mode_flow::g.scenario_start(chapter);
-        bof3::Achievements_ChapterStarts(chapter);   // IDEAS I76: chapter_<n>
+        if constexpr (bof3::kAchievementServices) bof3::Achievements_ChapterStarts(chapter);   // IDEAS I76: chapter_<n>
     }
     // DIV-0228 (switch SoloCharacter, ours): the run's champion mark, stamped
     // once when the chapter is past the intro and the save has none. Off, it

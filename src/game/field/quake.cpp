@@ -453,8 +453,8 @@ extern "C" void __cdecl MapCell_DrawTexQuads(const unsigned char* record, unsign
         const float fill = static_cast<float>(Widescreen_Cull());
         if (!(F(prim + 8) > F(At(at::kScreenXLo)) - fill)) continue;
         if (!(F(prim + 8) < F(At(at::kScreenXHi)) + fill)) continue;
-        if (!(F(prim + 0xC) > F(At(at::kScreenYLo)))) continue;
-        if (!(F(prim + 0xC) < F(At(at::kScreenYHi)))) continue;
+        if (!(F(prim + 0xC) > F(At(at::kScreenYLo)) - Widescreen_Rows(fill))) continue;
+        if (!(F(prim + 0xC) < F(At(at::kScreenYHi)) + Widescreen_Rows(fill))) continue;
         BH_CALL(Gpu_SetPolyFT4)(prim);
         BH_CALL(Gpu_SetShadeTex)(prim, 0);
         SVec v[3];
@@ -596,8 +596,8 @@ extern "C" void __cdecl MapCell_DrawGroundSprite(const unsigned char* record, un
     const float fill = static_cast<float>(Widescreen_Cull());   // DIV-0041 (UC2): x out by the columns
     if (!(F(screen) >= F(At(at::kSpriteXLo)) - fill)) return;
     if (F(screen) > F(At(at::kSpriteXHi)) + fill) return;
-    if (!(F(screen + 4) >= F(At(at::kScreenYLo)))) return;
-    if (F(screen + 4) > F(At(at::kScreenYHi))) return;
+    if (!(F(screen + 4) >= F(At(at::kScreenYLo)) - Widescreen_Rows(fill))) return;
+    if (F(screen + 4) > F(At(at::kScreenYHi)) + Widescreen_Rows(fill)) return;
     if (z == 0) return;
     const unsigned frames = record[8];
     if (frames == 0)

@@ -442,7 +442,7 @@ extern "C" void __cdecl EffectKind55_Tick(void) {
 extern "C" void __cdecl EffectKind55_Finish(void) {
     const unsigned char count = B(::bof3::Img(at::kScore.v));   // read once: the game's test below and the event's
     // IDEAS I76: the count is the score's low 7 bits; 20 is the list's bar, not the game's 16.
-    if ((count & 0x7F) >= 20) bof3::Achievements_Event("logs_20");
+    if (bof3::kAchievementServices && (count & 0x7F) >= 20) bof3::Achievements_Event("logs_20");
     if (count >= 0x10 || Cheats_MinigameNoFail(bof3x::Minigame::kChop)) {
         const auto score = static_cast<unsigned char>(B(::bof3::Img(at::kScore.v)) | 0x80);
         const auto cue = static_cast<unsigned char>(B(::bof3::Img(at::kCue.v)) | 0x80);

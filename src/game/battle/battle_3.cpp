@@ -429,6 +429,21 @@ int Percent(int value, int percent, int cap) {
 
 }  // namespace
 
+#ifdef BOF3X_VITA
+namespace {
+// Both command tables expect game address words. Vita's native pointers
+// already include the window base. Remove it here before the cursor,
+// confirmation check or message queue adds it back.
+std::uint32_t __cdecl AbilityListWord(unsigned actor, unsigned page, unsigned battle) {
+    return Low32(Char_AbilityList(actor, page, battle));
+}
+
+std::uint32_t __cdecl SystemMessageWord(unsigned id) {
+    return Low32(Msg_SystemPtr(id));
+}
+}  // namespace
+#endif
+
 // battle_actor_copies's callee seam, moved here from battle_actor_copies.cpp by tools/retire_shells.py
 // (docs/source-layout-round.md 5): the group's lowest function lives in this file.
 namespace battle_actor_copies {
@@ -451,8 +466,13 @@ const Callees kOriginals = {
     As<F1>(Input_AutoRepeat),
     As<U (__cdecl*)(unsigned short)>(Sound_PlayEffect),
     As<F0>(ItemMenu_SetupForActor),
+#ifdef BOF3X_VITA
+    AbilityListWord,
+    SystemMessageWord,
+#else
     As<F3>(Char_AbilityList),
     As<F1>(Msg_SystemPtr),
+#endif
     As<F0>(ItemMenu_CanUseSelected),
     As<F0>(Battle_ReturnTrue),
     As<F0>(ItemMenu_FreeWindows),
@@ -515,7 +535,11 @@ const Callees kOriginals = {
     Fn<U __cdecl(unsigned char*, unsigned char, unsigned char, unsigned char, unsigned char)>(::bof3::Code(bof3::addr::Sprite_SetTint)),
     As<U (__cdecl*)(unsigned short)>(Sound_PlayEffect),
     As<U (__cdecl*)(U)>(Sound_LoadStream),
+#ifdef BOF3X_VITA
+    AbilityListWord,
+#else
     Fn<U __cdecl(U, U, U)>(::bof3::Code(bof3::addr::Char_AbilityList)),
+#endif
     Fn<U __cdecl(U, U, U)>(::bof3::Code(bof3::addr::Skill_CanUse)),
     As<U (__cdecl*)()>(Window_FreeCurrent),
     Fn<U __cdecl(U)>(::bof3::Code(bof3::addr::EnemyAI_CondElement)),
@@ -1016,6 +1040,15 @@ extern "C" void __cdecl BattleWin_DimScreen(void) {
     BH_CALL(Gfx_CommitPrim)(1, 0x1C);
 }
 
+// Apply the extra rows only to the same full-screen tile that grows in x.
+static void BattleTileBounds(unsigned size, int& x, int& w, int& y, int& h) {
+    Widescreen_BattleTile(size, x, w);
+    if (size != kWidescreenFullFrameTile) return;
+    const int rows = Widescreen_Rows(Widescreen_Fill());
+    if (y == 0) y = -rows;
+    h += 2 * rows;
+}
+
 // original 0x4446E0 (PSX 0x801D997C, gap44): BattleWin_DrawTile's tile (s16 x,
 // s16 y; w, h the u16 pair of 0x64E268 by the size byte) in the colour of the
 // three bytes 0x903850..0x903852, semi-transparent (mode 1). DIV-0041: size
@@ -1024,12 +1057,13 @@ extern "C" void __cdecl BattleWin_DrawTileTint(int x, int y, int size) {
     unsigned char* const p = TileHead();
     const unsigned char* const t = move_script::At(::bof3::Img(battle_e4::at::kTileSizes.v) + (Low(static_cast<U>(size)) << 2));
     int sx = S16(static_cast<U>(x)), w = static_cast<int>(move_script::Word(t));
-    Widescreen_BattleTile(Low(static_cast<U>(size)), sx, w);
+    int sy = S16(static_cast<U>(y)), h = move_script::Word(t + 2);
+    BattleTileBounds(Low(static_cast<U>(size)), sx, w, sy, h);
     auto* const tile = rv::As<records::GpuTile>(p);  // TileHead started it with Gpu_SetTile
     rv::Store<std::int32_t>(tile->x, sx);
-    rv::Store<std::int32_t>(tile->y, S16(static_cast<U>(y)));
+    rv::Store<std::int32_t>(tile->y, sy);
     rv::Store<std::int32_t>(tile->w, w);
-    rv::Store<std::int32_t>(tile->h, move_script::Word(t + 2));
+    rv::Store<std::int32_t>(tile->h, h);
     p[4] = battle_e4::at::kTint.b_00;
     p[5] = battle_e4::at::kTint.b_01;
     p[6] = battle_e4::at::kTint.b_02;
@@ -1069,11 +1103,12 @@ extern "C" void __cdecl BattleWin_DrawTile(int x, int y, int size, int shade) {
     battle_window_draw::g.set_tile(p);
     const unsigned char* const t = move_script::At(::bof3::Img(battle_window_draw::at::kTileSizes.v) + ((static_cast<unsigned>(size) & 0xFF) << 2));
     int sx = S16BattleWindowDraw(static_cast<std::uint32_t>(x)), w = static_cast<int>(move_script::Word(t));
-    Widescreen_BattleTile(static_cast<unsigned>(size) & 0xFF, sx, w);
+    int sy = S16BattleWindowDraw(static_cast<std::uint32_t>(y)), h = move_script::Word(t + 2);
+    BattleTileBounds(static_cast<unsigned>(size) & 0xFF, sx, w, sy, h);
     Put(p + 0x08, F(sx));
-    Put(p + 0x0C, F(S16BattleWindowDraw(static_cast<std::uint32_t>(y))));
+    Put(p + 0x0C, F(sy));
     Put(p + 0x14, F(w));
-    Put(p + 0x18, F(move_script::Word(t + 2)));
+    Put(p + 0x18, F(h));
     const unsigned row = static_cast<unsigned>(shade) & 0xFF;
     ShadeColour(p, row);
     battle_window_draw::g.set_semi(p, row);
@@ -1088,11 +1123,12 @@ extern "C" void __cdecl BattleWin_DrawTileRgb(int x, int y, int size, int colour
     battle_window_draw::g.set_tile(p);
     const unsigned char* const t = move_script::At(::bof3::Img(battle_window_draw::at::kTileSizes.v) + ((static_cast<unsigned>(size) & 0xFF) << 2));
     int sx = S16BattleWindowDraw(static_cast<std::uint32_t>(x)), w = static_cast<int>(move_script::Word(t));
-    Widescreen_BattleTile(static_cast<unsigned>(size) & 0xFF, sx, w);
+    int sy = S16BattleWindowDraw(static_cast<std::uint32_t>(y)), h = move_script::Word(t + 2);
+    BattleTileBounds(static_cast<unsigned>(size) & 0xFF, sx, w, sy, h);
     Put(p + 0x08, F(sx));
-    Put(p + 0x0C, F(S16BattleWindowDraw(static_cast<std::uint32_t>(y))));
+    Put(p + 0x0C, F(sy));
     Put(p + 0x14, F(w));
-    Put(p + 0x18, F(move_script::Word(t + 2)));
+    Put(p + 0x18, F(h));
     const auto c = static_cast<std::uint32_t>(colour);
     p[4] = static_cast<unsigned char>(((c >> 10) & 0x1F) << 3);
     p[5] = static_cast<unsigned char>(((c >> 5) & 0x1F) << 3);
@@ -2183,7 +2219,7 @@ extern "C" void __cdecl Battle_PickEnemyTarget(void) {
     B(::bof3::Img(battle_e4::at::kTarget.v)) = pick;
 }
 
-#if defined(__aarch64__)
+#if (defined(__aarch64__) || defined(BOF3X_VITA))
 // The aarch64 arm, C++ (docs/arm64-linux-round.md 1.3 row 4, A1-e): every
 // caller on a 64-bit build is C++ of ours and calls this as a statement
 // (battle_misc.cpp's note above BattleMisc_StatusTintBody), and the fuzz that

@@ -64,6 +64,8 @@ std::uint32_t AnimationInPointer(const unsigned char* actor, unsigned offset) {
     std::uint32_t v = Low32(actor);
 #if defined(__i386__) || defined(__x86_64__)
     __asm__ volatile("movb 8(%1), %b0\n\taddb %b2, %b0" : "+q"(v) : "r"(actor), "q"(offset) : "memory", "cc");
+#elif defined(BOF3X_VITA)
+    v = (v & ~255u) | ((reinterpret_cast<const unsigned char*>(actor)[8] + offset) & 255u);
 #elif defined(__aarch64__)
     std::uint32_t byte;   // no byte register: the sum's low 8 bits (addb's) inserted as bits 0..7 of v
     __asm__ volatile("ldrb %w1, [%2, #8]\n\tadd %w1, %w1, %w3\n\tbfi %w0, %w1, #0, #8"

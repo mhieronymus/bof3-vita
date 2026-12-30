@@ -136,7 +136,11 @@ bool StampW(const std::wstring& path, std::uint64_t* size, std::uint64_t* time) 
     struct stat st;
     if (p.empty() || stat(p.c_str(), &st) != 0) return false;
     *size = static_cast<std::uint64_t>(st.st_size);
+#ifdef BOF3X_VITA
+    *time = static_cast<std::uint64_t>(st.st_mtime) * 1000000000ull;
+#else
     *time = static_cast<std::uint64_t>(st.BOF3_ST_MTIM.tv_sec) * 1000000000ull + static_cast<std::uint64_t>(st.BOF3_ST_MTIM.tv_nsec);
+#endif
     return true;
 }
 
@@ -145,7 +149,11 @@ bool FullPathW(const std::wstring& path, std::wstring* full) noexcept {
         std::filesystem::path p = PathW(path);
         if (p.empty()) return false;
         std::error_code ec;
-        if (p.is_relative()) {
+        if (p.is_relative()
+#ifdef BOF3X_VITA
+            && path.find(L':') == std::wstring::npos
+#endif
+        ) {
             const std::filesystem::path cwd = std::filesystem::current_path(ec);
             if (ec) return false;
             p = cwd / p;

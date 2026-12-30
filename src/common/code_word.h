@@ -159,7 +159,11 @@ std::uint32_t OwnCodeOf(F f);
 [[gnu::always_inline]] inline std::uint32_t HarnessKeyOf(const void* p) {
     if (!p) return 0;
     const std::uintptr_t at = reinterpret_cast<std::uintptr_t>(p), base = image::g_ownBase;
+#ifdef BOF3X_VITA
+    return at - image::g_window;
+#else
     if (image::g_window && (at >> 32) == (image::g_window >> 32)) return static_cast<std::uint32_t>(at);
+#endif
     if (base && at >= base && at - base < 0x70000000u) return static_cast<std::uint32_t>(0x90000000u + (at - base));
     Fatal("a shadow harness's key: the function %p lies neither in the window 0x%llX.. nor in our module at 0x%llX "
           "(docs/based-image-code-words.md 6.1)",

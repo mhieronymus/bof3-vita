@@ -31,7 +31,7 @@ extern "C" volatile unsigned char StackWatch_Armed = 0;
 
 namespace bof3 {
 
-#if defined(__aarch64__)
+#if (defined(__aarch64__) || defined(BOF3X_VITA))
 void RequireDefaultFpcr(const char* who) {
     const std::uint64_t fpcr = os::fp::Fpcr();
     Log("fpu: %s, thread %lu: FPCR 0x%" PRIX64, who, (unsigned long)os::ThreadId(), fpcr);
@@ -51,7 +51,7 @@ void StackWatch_Start() {
     os::fp::StoreX87(&cw);
     os::fp::StoreMxcsr(&mxcsr);
     Log("fpu: thread %lu at start-up: x87 control word 0x%04X, MXCSR 0x%08X", (unsigned long)os::ThreadId(), cw, mxcsr);
-#elif defined(__aarch64__)
+#elif (defined(__aarch64__) || defined(BOF3X_VITA))
     RequireDefaultFpcr("the stack watch at start-up");
 #else
 #error "stackwatch_posix.cpp: the fpu: line is written for x86 and ARM64"

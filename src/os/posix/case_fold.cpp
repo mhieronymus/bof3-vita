@@ -73,7 +73,11 @@ const Listing* ListingOf(State& s, const std::string& dir) {
     const auto known = s.folders.find(dir);
     if (known != s.folders.end()) {
         const Listing& k = known->second;
+#ifdef BOF3X_VITA
+        if (k.mtime.tv_sec == st.st_mtime && k.ctime.tv_sec == st.st_ctime) return &k;
+#else
         if (k.dev == st.st_dev && k.ino == st.st_ino && Same(k.mtime, st.BOF3_ST_MTIM) && Same(k.ctime, st.BOF3_ST_CTIM)) return &k;
+#endif
     }
     Listing& l = s.folders[dir];
     l = Listing{};
@@ -91,8 +95,13 @@ const Listing* ListingOf(State& s, const std::string& dir) {
     for (auto& [key, list] : l.names) std::sort(list.begin(), list.end());
     l.dev = st.st_dev;
     l.ino = st.st_ino;
+#ifdef BOF3X_VITA
+    l.mtime = {st.st_mtime, 0};
+    l.ctime = {st.st_ctime, 0};
+#else
     l.mtime = st.BOF3_ST_MTIM;
     l.ctime = st.BOF3_ST_CTIM;
+#endif
     ++s.walks;
     return &l;
 }

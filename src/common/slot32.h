@@ -57,7 +57,7 @@ struct Slot32 {
     // to the same bytes but not to the same instruction order:
     // tools/codegen_same.py saw 82 objects with their compares' operands
     // swapped), and as the 32-bit integer where a pointer is wider.
-#if UINTPTR_MAX > 0xFFFFFFFFu
+#if UINTPTR_MAX > 0xFFFFFFFFu || defined(BOF3X_BASED)
     std::uint32_t v;
     // The native pointer the slot names, through the one door from a word to
     // a place (common/image_base.h): window + word, or null for 0
@@ -95,7 +95,7 @@ struct Slot32 {
     // reference to the pointer in the image, not a copy: a copy compiled to
     // the same instructions, but left three objects' `&&` chains in another
     // shape (an `and i1` as a `select`; tools/codegen_same.py, 2026-11-01).
-#if UINTPTR_MAX > 0xFFFFFFFFu
+#if UINTPTR_MAX > 0xFFFFFFFFu || defined(BOF3X_BASED)
     BOF3_SLOT_INLINE operator T*() const { return Native(); }
 #else
     BOF3_SLOT_INLINE operator T* const&() const { return v; }
@@ -111,7 +111,7 @@ struct Slot32 {
     // bits. x86-64: Low32, the low 32 bits after a check that the address
     // lies in the window.
     BOF3_SLOT_INLINE Slot32& operator=(T* p) {
-#if UINTPTR_MAX > 0xFFFFFFFFu
+#if UINTPTR_MAX > 0xFFFFFFFFu || defined(BOF3X_BASED)
         v = Low32(p);
 #else
         v = p;

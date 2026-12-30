@@ -1,0 +1,266 @@
+# PlayStation Vita
+
+**Status:** IN PROGRESS (2026-12-30). Experimental native ARMv7 build,
+title ID `BOF3XVITA`. **v0.9** (`00.90` on Vita) means the tested cases
+run at 30 FPS and a full playthrough is pending. Earlier test builds used
+01.xx numbers. The German PlayStation edition reached the title
+screen and the mine on a Vita. See the hardware tests below.
+
+## Install
+
+1. On a computer, use the [desktop launcher](install_process.md). Open
+   **Sources** and add your copy of the game. The launcher accepts supported
+   PlayStation `.cue`/`.bin` pairs, PSP `.iso` files and the Chinese PC
+   installation. Let it finish. Start the game on the computer to check the
+   installation. Then close it.
+2. Use a Vita that can run homebrew. The renderer needs the shader compiler
+   `ur0:data/libshacccg.suprx`. It also accepts
+   `ur0:data/external/libshacccg.suprx`. Use a module from your own system.
+   The VPK contains the engine only. It has no game data or Sony modules.
+3. Back up any existing `ux0:data/bof3x/` folder. Copy the complete `game`
+   and `cache` folders from the desktop installation into `ux0:data/bof3x/`.
+   Keep both folders writable. Check these paths:
+
+   ```text
+   ux0:data/bof3x/game/DAT/
+   ux0:data/bof3x/cache/base/exe/data.toml
+   ```
+
+   These paths are checks. You need the rest of both folders too.
+   Leave the desktop `bof3x.ini` on the computer.
+4. Copy `bof3x.vpk` to the Vita. Open it in VitaShell and install it.
+   VitaSDK builds this executable with `UNSAFE` for native homebrew access.
+   Only install a build you trust. Start **Breath of Fire III**.
+
+If startup fails, save `ux0:data/bof3x/bof3x.log` before you start the
+game again. Report the last message, the source edition, the language
+and the screen mode. Keep the game files private.
+
+## Controls and settings
+
+Use the directional pad or left stick to move. The face buttons keep their
+PlayStation positions. L and R give L1 and R1. Touch the left or right
+half of the front screen for L2 or R2. **Hold the right stick to the right for fast forward.**
+Release it to return to the current field or battle speed.
+
+**Move the right stick up or press Start + Select** to open Vita Options.
+Use up and down to select a row. Use left and right to change it.
+Triangle restores all the defaults on this page. Press Cross or Circle
+to save the settings and resume play. The Vita menu uses English in all languages.
+
+You can also open the third item on the title screen, or open **Config** in the field.
+Use **QoL** for Screen, Fast Forward, Fight Speed and Encounters. Use
+**Cht** for EXP and Zenny. Press left or right to change a value. Close
+Config to save it. These extra pages need a Latin language layer, such as
+`en-US`. With Chinese or Japanese text, edit the file below while the game
+is closed. You can also set `language=en-US` if your install has that layer.
+
+| Screen | `wide` | Game view | Picture at 2× |
+|---|---:|---:|---:|
+| 4:3 | 0 | 320 × 240 | 640 × 480 |
+| 16:9 | 1 | 426 × 240 | 852 × 480 |
+| Vita (default) | 2 | 480 × 272 | 960 × 544 |
+
+The renderer fits the picture to the panel and keeps its proportions.
+Vita mode adds 80 columns per side and 16 rows above and below the
+original view. Movies retain their aspect ratio. Some narrow areas have
+side borders. Check for gaps at map edges and during transitions.
+
+Default values in `ux0:data/bof3x/bof3x.ini`:
+
+```ini
+wide=2
+vita.fast=2
+vita.battle=1
+vita.encounters=100
+vita.resolution=2
+vita.output=60
+vita.fps=1
+vita.steady=1
+vita.aa=1
+cheat.exp=1
+cheat.zenny=1
+```
+
+- `vita.fast`: 1 turns fast forward off. Use 2, 3 or 4 for the speed.
+- `vita.battle`: 1 to 4. The higher of the active speeds applies.
+  The game can wait for audio at normal speed. The speed settings are
+  targets. The renderer skips some frames above 1×.
+- `vita.encounters`: 100, 75, 50, 25 or 0. This scales the step count used for
+  random fights. The exact number of fights varies. Scripted battles remain.
+- `cheat.exp` and `cheat.zenny`: separate multipliers from 0 to 10.
+  For example, set both to 2 for double rewards.
+- `vita.resolution`: 1 or 2. At 1× the renderer draws one pixel per game
+  unit. At 2× it uses the last column of the table.
+- `vita.output`: 0 (Original), 25, 30, 45 or 60. The game runs at 30 ticks per
+  second. At 45 FPS the renderer adds a frame halfway between game frames
+  every other tick. At 60 FPS it does this every tick. Both modes skip
+  extra frames when time is short. On the 60 Hz panel, 45 FPS uses an
+  uneven sequence of one, one and two refreshes per frame.
+  25 and 30 limit presentations. Speed controls suspend this limit.
+- `vita.fps`: 0 (Off), 1 (On) or 2 (Detailed). GAME counts source frames
+  and OUT counts presentations per second. 100% is normal game speed.
+  The multiplier shows the requested speed. Detailed adds the render
+  size and queued SDL audio in milliseconds.
+- `vita.steady`: 1 keeps the fractional positions from the engine's 3D
+  projection. 0 rounds textured geometry to game pixels.
+- `vita.aa`: 1 averages two bilinear samples in the final display pass.
+  This also softens text in the game. 0 uses the nearest pixel.
+  The Vita menu and counter are drawn after this pass.
+
+The game runs offline. **Loading a ranked save makes the run Casual.**
+Keep your original save on the computer. Back up `game/BISLPS??.DAT`
+before you replace a game folder. See [save files](save-files.md).
+
+## Build from the repository root
+
+Use VitaSDK with `VITASDK` set, its `bin` folder on `PATH`, CMake 3.25
+or later, Ninja, Git and Python 3.11 or later. Install vitaGL, vitaShaRK,
+SceShaccCgExt, taiHEN stubs, mathneon and pthread in the SDK. See
+[`cmake/vita.cmake`](../cmake/vita.cmake) for the link list. This build
+of 01.03 used CMake 3.31.6, vitaGL `1ffcb99e65d979722c37eedd7298e9487f8eedb1`,
+vitaShaRK `df24065e65098b2d1ac533760109ad4367573f28` and SDL `release-3.4.16`.
+For an existing SDL checkout, add `-DFETCHCONTENT_SOURCE_DIR_SDL3=/path/to/SDL`
+to the configure command.
+
+```sh
+cmake -G Ninja -B build-vita \
+  -DCMAKE_TOOLCHAIN_FILE="$VITASDK/share/vita.toolchain.cmake" \
+  -DCMAKE_BUILD_TYPE=MinSizeRel
+cmake --build build-vita -j4
+python3 tools/probes/vita_package.py build-vita
+```
+
+The output is `build-vita/bof3x.vpk`. Keep `bof3x` from that build for
+symbol lookup. The program requests a 444 MHz CPU clock, a 128 MiB newlib
+heap and a 2 MiB main thread stack. Its 64 MiB image includes the 32 MiB
+game arena. The Vita build uses SDL3 for the window, audio and gamepad,
+and vitaGL for drawing. It runs the Recommended preset with CRT effects
+off. The VPK includes original icon, splash and LiveArea graphics.
+
+### Tests without game files
+
+```sh
+g++ -std=c++20 -DBOF3X_VITA=1 -Isrc tools/probes/vita_options.cpp -o build-vita/options
+build-vita/options
+g++ -std=c++20 -O2 -ffunction-sections -fdata-sections -DBOF3X_VITA=1 -Isrc \
+  -Wl,--gc-sections tools/probes/vita_interp.cpp -o build-vita/interp
+build-vita/interp
+arm-vita-eabi-g++ -std=c++20 -Os -ffreestanding -fno-unwind-tables \
+  -fno-exceptions -nostdlib -static -mthumb -DBOF3X_VITA=1 -DBOF3X_BASED=1 \
+  -Isrc -Wl,-Ttext=0x20000,-e,_start tools/probes/vita_task.cpp -o build-vita/task
+qemu-arm -cpu cortex-a9 build-vita/task
+
+# Test the real D3D callers in isolation. Drop unrelated static initializers
+# and unwind metadata from copies of the objects.
+for f in d3d d3d_lines; do
+  arm-vita-eabi-objcopy -R '.init_array*' -R '.ARM.exidx*' -R '.ARM.extab*' \
+    build-vita/CMakeFiles/bof3x.dir/src/game/platform/$f.cpp.obj build-vita/$f.probe.o
+done
+arm-vita-eabi-g++ -std=c++20 -Os -ffreestanding -fomit-frame-pointer \
+  -fno-unwind-tables -fno-exceptions -nostdlib -static -mthumb \
+  -DBOF3X_VITA=1 -DBOF3X_BASED=1 -D__cdecl= -D__stdcall= -Ibuild-vita/gen \
+  -Isrc -Wl,--gc-sections,-Ttext=0x20000,-e,_start tools/probes/vita_draw.cpp \
+  build-vita/d3d.probe.o build-vita/d3d_lines.probe.o -lm -lc -lgcc -o build-vita/draw
+qemu-arm -cpu cortex-a9 build-vita/draw
+
+# Test the battle ability window with a synthetic party and message pool.
+arm-vita-eabi-g++ -std=c++20 -Os -ffunction-sections -fdata-sections \
+  -fno-strict-aliasing -fomit-frame-pointer -mthumb -DBOF3X_VITA=1 -DBOF3X_BASED=1 \
+  -D__cdecl= -D__stdcall= -Ibuild-vita/gen -Isrc -Ithird_party \
+  -c tools/probes/vita_battle.cpp -o build-vita/vita_battle.obj
+for f in battle/battle_item_cmd menu/char text/msg_box; do
+  arm-vita-eabi-objcopy -R '.init_array*' -R '.ARM.exidx*' -R '.ARM.extab*' \
+    build-vita/CMakeFiles/bof3x.dir/src/game/$f.cpp.obj build-vita/${f##*/}.probe.o
+done
+arm-vita-eabi-objcopy -R '.init_array*' -R '.ARM.exidx*' -R '.ARM.extab*' \
+  build-vita/vita_battle.obj build-vita/vita_battle.probe.o
+arm-vita-eabi-g++ -nostdlib -static -mthumb -Wl,--gc-sections,-Ttext=0x20000,-e,_start \
+  build-vita/vita_battle.probe.o build-vita/battle_item_cmd.probe.o \
+  build-vita/char.probe.o build-vita/msg_box.probe.o -lc -lgcc -o build-vita/battle
+qemu-arm -cpu cortex-a9 build-vita/battle
+```
+
+The options test covers geometry, frame scheduling, speed priority, step
+scaling and all 65,536 pixel values in each of six 1555 conversion modes.
+The interpolation test checks reordered map items, moving objects, a
+scene change, a framebuffer grab and the time limit. The task test runs
+the Thumb task switch against synthetic records
+and checks sleep, restart, exit, registers, stack data and pointer offsets.
+The draw test checks palette invalidation, blend states and a triangle strip's vertex pointer,
+format and count. The battle test checks the help message and confirmed
+ability for all three party slots, four pages and ten cursor positions.
+QEMU runs the probes as freestanding Linux processes.
+It does not run the VPK.
+
+On hardware, further checks include movie playback and sound, each view in
+the same field, the separate Fight Speed setting, reward totals, save and
+load, and sleep and resume.
+
+### Startup on hardware, 2026-12-27
+
+The 01.00 dump for `BOF3XVITA` reports stop reason `0x10006` (stack
+overflow). The thread stack was `0x86801000..0x86A01000`. The saved SP
+`0x8268DF50` was inside the engine stack `0x8258E000..0x8268E000` from
+the log. The code segment loaded at `0x81074000`; PC `0x81330E28`
+maps to `0x812BCE28` in that build's ELF. `arm-vita-eabi-objdump -Cd`
+shows the byte read in `CopyData`'s initial zero check, before it reads
+the cache. The address read was inside the image.
+
+The old switch set SP alone. `src/vita/os.cpp` now calls
+`sceKernelCallWithChangeStack` to register the stack limits for the
+engine and each nested stack. The engine logs the result of
+`sceKernelCheckThreadStack` at entry. The first 01.02 test reported
+1,048,376 bytes free, passed `CopyData`, loaded `de-DE` and played
+the opening STR. The log showed a 960 × 544 display and SDL audio.
+The first game frame stopped in `Device_DrawPrimitive`. The format was
+`0x8252E1C4` instead of `0x1C4`: `WordArg` had added the image window
+to scalar arguments. The revised D3D calls keep scalar values intact
+and apply the image offset to address words.
+
+### Performance tests, 01.03
+
+The device reported 444 MHz CPU, 222 MHz bus, 222 MHz GPU and 166 MHz
+crossbar after graphics startup. The German opening used a 320 × 240
+movie texture. The GPU fits this picture to the panel. Timing starts
+after graphics initialization. To include frame timing and late-frame
+messages in the log, create `ux0:data/bof3x/profile.txt` before launch.
+Delete that file before normal play.
+
+The large-frame matcher uses a table of map items and up to four nearby
+draws in each direction for other objects. It checks a 5.5 ms budget
+every 64 commands. It skips an intermediate frame if a grab occurs
+or more than 10% of the draws have no match. On an earlier 01.03 build,
+the original matcher took 47.85 ms on average for 648 draws in an outdoor
+scene. The first bounded version took 1.60 ms on average for 582 draws
+in the mine. These scenes have different workloads.
+
+### Whelp Breath, 01.04
+
+On 01.03, hold Up and press Cross at the first command menu in the mine.
+The German ability window opened, then the Vita reported `C2-12828-1`
+at 1×. The scripted cast after a regular attack could finish. Both the
+original partial dump and the reproduction mapped to `ItemUnderCursor`
+at ELF `0x810E8F34` (`arm-vita-eabi-addr2line` and `objdump -Cd`).
+The byte load used `r5 = 0x0525EE34` and `r3 = 0`. The page-2 list at
+game address `0x802E34` plus the window base `0x8252E000` gives the
+native pointer `0x82D30E34`. Adding the base again yields the bad address.
+
+On Vita, the two ability-list callbacks and the help-message callback
+in `battle_3.cpp` now convert their pointer results to game addresses
+with `Low32`. The cursor, confirmation check and queue each convert back
+once. This restores the original command behaviour. It changes no speed
+settings or battle rules.
+
+The ARM probe passed all 120 combinations under QEMU. Replacing just
+one adapter at a time with the original pointer cast failed the expected
+check: 1 for browsing, 2 for confirmation and 3 for the help text.
+
+On the German Vita install (Vita view, 2× resolution, 60 FPS output,
+Fight Speed 1×), start a new game and choose the top command with Up
+and Cross. Confirm Whelp Breath and its targets with Cross. Both the
+normal run and a second run with the right stick held right for 4×
+showed the cursor and help text, defeated both miners and returned to
+the field. The log interval from opening `MAGIC120.DAT` to opening
+`BATL_RET.DAT` was 6,224 ms and 1,546 ms respectively. Both runs
+reloaded `AREA024.DAT` and continued rendering. No new dump appeared.

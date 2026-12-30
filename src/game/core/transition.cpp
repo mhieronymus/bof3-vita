@@ -675,9 +675,9 @@ extern "C" unsigned char __cdecl Transition_DrawTile(short* level, int step, uns
     // DIV-0041: under a wide picture the fade covers it whole, (-53, 0) 426 x 240.
     const float wide = static_cast<float>(Widescreen_Live());
     mode_flow::SetLong(tile + 8, std::bit_cast<std::uint32_t>(0.0f - wide));   // x; 0.0f - wide, not -wide, which is -0.0f when wide is 0
-    mode_flow::SetLong(tile + 0xC, 0);
+    mode_flow::SetLong(tile + 0xC, std::bit_cast<std::uint32_t>(0.0f - Widescreen_Rows(wide)));
     mode_flow::SetLong(tile + 0x14, std::bit_cast<std::uint32_t>(320.0f + 2 * wide));   // 0x43A00000, 320.0f
-    mode_flow::SetLong(tile + 0x18, 0x43700000);   // 240.0f
+    mode_flow::SetLong(tile + 0x18, std::bit_cast<std::uint32_t>(240.0f + 2 * Widescreen_Rows(wide)));
     mode_flow::g.set_semi(tile, semi & 0xFF);
     mode_flow::g.commit(slot, 0x1C);
     *level = static_cast<short>(static_cast<std::uint16_t>(*level) + static_cast<std::uint16_t>(step));
@@ -1450,7 +1450,7 @@ extern "C" void __cdecl GameMode5_Leave(void) {
         music_resume::Forget();  // a remembered position is used here or not at all
         // IDEAS I76: the fight's id and the won bit, both still as the battle
         // left them (docs/achievements-recomp.md 3).
-        bof3::Achievements_BattleOver(EventBattle_Id, Battle_EndFlags);
+        if constexpr (bof3::kAchievementServices) bof3::Achievements_BattleOver(EventBattle_Id, Battle_EndFlags);
         EventBattle_Flags = 0;
         EventBattle_Id = 0;
         SH_CALL(Field_EncounterThresholdRoll)(0);

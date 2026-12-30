@@ -1,6 +1,6 @@
 # Divergence ledger
 
-**Status:** IN PROGRESS (opened 2026-09-18; 276 entries, DIV-0001..0276, DIV-0037, DIV-0067 and DIV-0246 withdrawn)
+**Status:** IN PROGRESS (opened 2026-09-18; 277 entries, DIV-0001..0277, DIV-0037, DIV-0067 and DIV-0246 withdrawn)
 
 Every intentional behavioural difference between this project and the original
 Chinese PC port gets an entry here.
@@ -21078,3 +21078,46 @@ designed in rather than bolted on.
 - **Languages:** any
 - **State:** active
 - **Saved state:** unchanged - the lock is a setting of the session; no save holds it
+
+### Fit the Vita screen and let the player change battle pacing
+
+- **ID:** DIV-0277
+- **Date:** 2026-12-27
+- **Subsystem:** platform / field / menu (`src/vita/`, `src/game/menu/config_pages.cpp`,
+  `src/game/platform/magic_080.cpp`, `src/game/field/field_4.cpp`)
+- **Tier:** Extension
+- **Original behaviour:** the 320 by 240 view of DIV-0041, the frame clock of
+  `magic_080.cpp` and the step threshold of `Field_EncounterDue` in `field_4.cpp`.
+  The original Config menu has no controls for them (DIV-0258).
+- **New behaviour:** on Vita, Screen offers 4:3, 16:9 or an expanded 480 by
+  272 view at 1x or 2x. The right stick held right requests fast forward.
+  Up or Start + Select pauses for settings. The left and right halves
+  of the front touchscreen give L2 and R2. The new menu controls the
+  FPS counter, presentation rate (original, 25, 30, 45 or 60),
+  projection precision and two-sample smoothing. At 45 FPS, DIV-0230's
+  intermediate frame is scheduled on alternate ticks. At 60 it is scheduled
+  on every tick. Both keep the 30 Hz game clock. Busy scenes use map item
+  numbers and a short search for neighbouring draws to limit CPU time.
+  An uncertain match or a late frame can omit the extra picture. Fight
+  Speed applies in battle. The higher speed wins. Encounters scales the
+  steps tested against the random battle threshold to 100%, 75%, 50%, 25% or zero.
+  The Cheat page retains EXP and Zenny. Play is offline; a loaded ranked run
+  becomes Casual. See [vita.md](vita.md).
+- **Rationale:** show more of the field on the handheld and let the player
+  reduce time spent travelling and fighting without changing scripted battles.
+- **Also in the PSX version?** Unknown.
+- **Verification:** `tools/probes/vita_options.cpp` checks dimensions, speeds
+  and step scaling. `tools/probes/vita_interp.cpp` checks large frames, motion
+  limits and the time budget. The ARM task, draw and battle probes passed
+  under QEMU. `tools/probes/vita_battle.cpp` checks the ability cursor,
+  help text and confirmation with a nonzero image base.
+  The German title and opening scenes ran on a Vita. See [vita.md](vita.md).
+- **Reversible?** Select 4:3, turn Fast Forward off and use normal Fight Speed
+  and Encounters. The Vita build always runs offline.
+- **Switch:** ini:wide=0, ini:vita.fast=1, ini:vita.battle=1, ini:vita.encounters=100
+- **Default:** on - Vita view and 2x on demand, normal battles and encounters
+- **Player:** yes
+- **Toward:** none
+- **Languages:** any
+- **State:** active
+- **Saved state:** unchanged - the options live in bof3x.ini; Casual uses DIV-0255's existing field

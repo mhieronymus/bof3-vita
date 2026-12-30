@@ -1219,6 +1219,11 @@ extern "C" void __cdecl Fmv_Play(const char* filename, void* hwnd, int fullscree
     if (movie.HasPcm())
         bof3::Log("%s    %s: PCM %u Hz, %u channel(s), %u bits, %.2f s", str ? "DIV-0214" : "DIV-0205", filename,
                   movie.AudioRate(), movie.AudioChannels(), movie.AudioBits(), audio_s);
+#ifdef BOF3X_VITA
+    // The opening STR precedes Display_Setup. Finish vitaGL startup and
+    // shader compilation before starting the movie clock or its audio.
+    render::InitMovieRenderer();
+#endif
     play.audio = OpenAudio(movie, filename);
     g_play = &play;
 #if defined(__ANDROID__)
@@ -1274,7 +1279,12 @@ extern "C" void __cdecl Fmv_Play(const char* filename, void* hwnd, int fullscree
                 if (shown == due || faulted) native::Draw(play.picture, false);
             }
             const double next = shown < frames ? shown * frame_s : end_s;
+#ifdef BOF3X_VITA
+            // Decoding and submitting a frame can consume most of a period.
+            const double until = next - static_cast<double>(Now() - t0 - play.paused_ticks) / static_cast<double>(freq);
+#else
             const double until = next - elapsed;
+#endif
             wait = until <= 0 ? 0 : until >= 0.016 ? 16 : static_cast<unsigned>(until * 1000);
         }
         // The wait: the Win32 path's ends early on a message, as the port's

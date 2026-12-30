@@ -88,7 +88,7 @@ const std::uint8_t* Records() { return Wide(const std::uint8_t*, ::bof3::Img(bof
 // draw the glyph; so does the caller of this.
 #if defined(__i386__) || defined(__x86_64__)
 void GlyphTrap() { __asm__ volatile("mov $0x1000, %%dx\n\tin %%dx, %%al" : : : "eax", "edx"); }
-#elif defined(__aarch64__)
+#elif (defined(__aarch64__) || defined(BOF3X_VITA))
 // No port I/O on aarch64. Its own fault (udf, SIGILL) would want the crash
 // catcher's aarch64 registers (hook/crash_posix.cpp, wave A1-c); until then
 // the stop is a Fatal that names the place, and nothing resumes it.

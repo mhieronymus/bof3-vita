@@ -124,7 +124,7 @@ void DisturbField() {
 void __cdecl StubClearPrivate() { Record(1); DisturbTitle(); }
 void __cdecl StubSleep(int frames) {
     Record(2, static_cast<std::uint32_t>(frames));
-#if defined(__i386__) || defined(__x86_64__)
+#if defined(__i386__) || defined(__x86_64__) || defined(BOF3X_VITA)
     if (++g_sleeps >= g_sleep_limit) __builtin_longjmp(g_jump, 1);
 #elif defined(__aarch64__)
     if (++g_sleeps >= g_sleep_limit) siglongjmp(g_jump_a64, 1);
@@ -320,7 +320,7 @@ using SpriteFn = unsigned char* (__cdecl*)(int, int, unsigned, unsigned, unsigne
 // The barrier after the call keeps it a call (the body's frames stay below
 // this one); the fuzz is the witness (BOF3X_SHADOW=mode_tasks).
 __attribute__((noinline)) void RunTask(VoidFn fn) {
-#if defined(__i386__) || defined(__x86_64__)
+#if defined(__i386__) || defined(__x86_64__) || defined(BOF3X_VITA)
     if (__builtin_setjmp(g_jump) == 0) {
         fn();
         asm volatile("" ::: "memory");   // no tail call: the frame must outlive the body

@@ -31,6 +31,9 @@ struct Fnv {
 };
 
 struct Entry {
+#ifdef BOF3X_VITA
+    const void* surface;
+#endif
     Key exact, loose;
     U first, count;
     bool used;
@@ -296,7 +299,127 @@ void NoteItem(std::uint32_t index, std::uint32_t item) {
 void ForgetDraws() { g_notes.clear(); }
 
 namespace {
+#ifdef BOF3X_VITA
+// The general matcher's order and motion searches can take over 100 ms
+// on Cortex-A9. Large frames use the game's stable item numbers and a
+// bounded search for other draws. Never mix the two history formats.
+constexpr U kSmallFrame = 160;
+bool g_fast_history;
+// NoteItem and NoteDraw only append in increasing command order.
+struct NoteCursor {
+    std::size_t next = 0;
+    const DrawNote* take(U index) {
+        while (next < g_notes.size() && g_notes[next].index < index) ++next;
+        return next < g_notes.size() && g_notes[next].index == index ? &g_notes[next++] : nullptr;
+    }
+};
+void KeepVita(const Frame& frame) {
+    g_vertices.assign(frame.vertices, frame.vertices + frame.n_vertices);
+    g_entries.clear();
+    g_built_valid = false;
+    NoteCursor notes;
+    for (U i = 0; i < frame.n_commands; ++i) {
+        const auto& c = frame.commands[i];
+        if (!IsDraw(c)) continue;
+        Entry e{};
+        e.first = c.first;
+        e.count = c.count;
+        e.surface = SurfaceOf(c);
+        if (const auto* n = notes.take(i)) {
+            e.item = n->item;
+            e.object = n->object;
+            e.ax = n->x;
+            e.ay = n->y;
+        }
+        g_entries.push_back(e);
+    }
+    g_kept = true;
+}
+
+bool BuildVita(const Frame& frame, Vertex* out, float max_move, Stats* stats) {
+    const auto start = bof3::os::Counter();
+    static std::vector<int> items;
+    items.assign(items.size(), -1);
+    for (U j = 0; j < g_entries.size(); ++j) {
+        auto& e = g_entries[j];
+        e.used = false;
+        if (!e.item) continue;
+        if (items.size() <= e.item) items.resize(e.item + 1, -1);
+        items[e.item] = static_cast<int>(j);
+    }
+    Stats s{};
+    NoteCursor notes;
+    const float cap = max_move * max_move;
+    std::memcpy(out, frame.vertices, frame.n_vertices * sizeof(Vertex));
+    for (U i = 0; i < frame.n_commands; ++i) {
+        if ((i & 63) == 0 && bof3::os::Counter() - start > 5500) return false;
+        const auto& c = frame.commands[i];
+        // A feedback pass must only update the real frame's capture.
+        if (c.kind == Cmd::kGrab) return false;
+        if (!IsDraw(c)) continue;
+        const auto* note = notes.take(i);
+        const U item = note ? note->item : 0, object = note ? note->object : 0;
+        const auto* now = frame.vertices + c.first;
+        const auto* surface = SurfaceOf(c);
+        const int index = static_cast<int>(s.draws++);
+        Entry* match = nullptr;
+        if (item) {
+            if (item < items.size() && items[item] >= 0) match = &g_entries[items[item]];
+        } else {
+            // Same ordinal first, then up to four slots either side.
+            for (int step = 0; step <= 8; ++step) {
+                const int j = index + ((step & 1) ? -(step+1)/2 : step/2);
+                if (j < 0 || static_cast<U>(j) >= g_entries.size()) continue;
+                auto& e = g_entries[j];
+                if (e.used || e.item || e.object != object || e.count != c.count || e.surface != surface) continue;
+                const auto* was = g_vertices.data() + e.first;
+                if (!object && (was->u != now->u || was->v != now->v || (!surface && was->diffuse != now->diffuse))) continue;
+                match = &e;
+                break;
+            }
+        }
+        if (!match || match->used || match->count != c.count) {
+            ++s.unmatched;
+            continue;
+        }
+        const auto* was = g_vertices.data() + match->first;
+        const float ax = object ? match->ax - note->x : was->x - now->x;
+        const float ay = object ? match->ay - note->y : was->y - now->y;
+        bool valid = ax*ax + ay*ay <= cap, moved = false;
+        for (U k = 0; valid && k < c.count; ++k) {
+            const float dx = object ? ax : was[k].x - now[k].x;
+            const float dy = object ? ay : was[k].y - now[k].y;
+            if (dx*dx + dy*dy > cap) valid = false;
+            if (!item && !object && (was[k].u != now[k].u || was[k].v != now[k].v ||
+                std::abs(dx-ax) > 4 || std::abs(dy-ay) > 4)) valid = false;
+            moved |= dx != 0 || dy != 0;
+        }
+        if (!valid) { ++s.unmatched; continue; }
+        match->used = true;
+        ++s.exact;
+        s.by_item += item != 0;
+        s.by_ident += object != 0;
+        if (!moved) continue;
+        ++s.moved;
+        for (U k = 0; k < c.count; ++k) {
+            auto& o = out[c.first + k];
+            o.x += (object ? ax : was[k].x - now[k].x) * 0.5f;
+            o.y += (object ? ay : was[k].y - now[k].y) * 0.5f;
+            if (!object) {
+                o.z = (was[k].z + now[k].z) * 0.5f;
+                o.rhw = (was[k].rhw + now[k].rhw) * 0.5f;
+            }
+        }
+    }
+    if (stats) *stats = s;
+    return s.draws && s.unmatched * 10 <= s.draws;
+}
+#endif
 void KeepFrame(const Frame& frame) {
+#ifdef BOF3X_VITA
+    g_fast_history = frame.n_commands > kSmallFrame;
+    if (g_fast_history) return KeepVita(frame);
+#endif
     g_vertices.assign(frame.vertices, frame.vertices + frame.n_vertices);
     g_entries.clear();
     std::vector<const void*> surfaces;
@@ -347,6 +470,10 @@ namespace {
 bool BuildFrame(const Frame& frame, Vertex* out, float max_move, Stats* stats) {
     Stats s = {};
     if (!g_kept) return false;
+#ifdef BOF3X_VITA
+    if (g_fast_history) return BuildVita(frame, out, max_move, stats);
+    if (frame.n_commands > kSmallFrame) return false;
+#endif
     std::memcpy(out, frame.vertices, frame.n_vertices * sizeof(Vertex));
     for (Entry& e : g_entries) e.used = false;
     const float cap = max_move * max_move;

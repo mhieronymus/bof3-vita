@@ -63,7 +63,7 @@ struct Options {
 
 // The API BOF3X_RENDER_API names. Read once; anything but the two names
 // above stops loudly.
-enum class Api { kD3d11, kSdlGpu };
+enum class Api { kD3d11, kSdlGpu, kVitaGl };
 Api ApiWanted();
 
 // How a frame is put on the window (DIV-0266): BOF3X_PRESENT_MODE, the
@@ -81,6 +81,9 @@ const char* ApiName(Api api);
 // Creates the device and swap chain on the window. Fatal on failure with the
 // reason in the log. Installs itself as the shim's present hook.
 void InitBackend(const Options& options);
+#ifdef BOF3X_VITA
+void InitMovieRenderer();
+#endif
 
 // Frees the GPU objects of released surfaces. Called by the present.
 void SweepReleased();

@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 #include <map>
 #include <string>
 #include <vector>
@@ -50,6 +51,9 @@ struct Container {
     bool missing = false;  // a row with no source: the build left a layer of it unwritten
     bool own = false;      // a row by `own`: a disc's own section standing in where no source carries the PC's
     bool held = false;   // every file it needs is in the cache, and checked
+#ifdef BOF3X_VITA
+    bool checked = false;
+#endif
 };
 using Index = std::map<std::string, Container>;
 
@@ -286,11 +290,17 @@ bool Parse(const char* text, Index* out, char* error, std::size_t cap) {
 // Which containers the cache holds whole, each checked: its base file has a
 // chunk per base slot, its zh file one per zh slot then only kind-0 chunks
 // (the enemy names), as importer.py build writes them and verify reads them.
-bool Check(Index* index, char* error, std::size_t cap) {
+bool Check(Index* index, char* error, std::size_t cap, Index::iterator* only = nullptr) {
     char path[kPathMax + 1];
     std::int8_t kinds[kChunksMax];
-    g_c.held = g_c.part = g_c.own = 0;
-    for (auto& [name, c] : *index) {
+    if (!only) g_c.held = g_c.part = g_c.own = 0;
+    auto it = only ? *only : index->begin();
+    const auto end = only ? std::next(it) : index->end();
+    for (; it != end; ++it) {
+        auto& [name, c] = *it;
+#ifdef BOF3X_VITA
+        c.checked = true;
+#endif
         const bool need_b = c.order.find('b') != std::string::npos;
         bool have_b = false, have_z = false;
         if (need_b) {
@@ -437,6 +447,12 @@ void Configure() {
     SetListing(text.data());
     char error[512];
     if (!Parse(text.data(), &g_c.index, error, sizeof error)) bof3::Fatal("DIV-0089: %s\\%s", g_c.root, error);
+#ifdef BOF3X_VITA
+    // On a memory card the thousands of seeks at launch take tens of
+    // seconds. Check each file once, before dispatching its first chunk.
+    bof3::Log("Vita: %u containers indexed; validate on first use", static_cast<unsigned>(g_c.index.size()));
+    return;
+#endif
     if (!Check(&g_c.index, error, sizeof error)) bof3::Fatal("DIV-0089: the cache's %s", error);
     bof3::Log("DIV-0089    the cache %s checked: %u of the manifest's %u containers held whole, %u in part (those "
               "from the install's DAT\\)",
@@ -453,8 +469,12 @@ void Configure() {
 void Arm() {
     if (!g_c.configured) return;
     g_c.armed = true;
+#ifdef BOF3X_VITA
+    bof3::Log("DIV-0089    reading the cache %s before the install; checking DAT files on demand", g_c.root);
+#else
     bof3::Log("DIV-0089    reading the cache %s before the install: %u DAT\\ containers, the layers it has, base\\snd",
               g_c.root, g_c.held);
+#endif
 }
 
 const char* Root() { return g_c.configured ? g_c.root : nullptr; }
@@ -485,7 +505,13 @@ void LayerPath(char* out, std::size_t cap, const char* kind, const char* layer, 
 
 bool WalkShipped(const char* name, ChunkFn fn, void* ctx) {
     if (!g_c.armed) return false;
-    const auto it = g_c.index.find(Key(name));
+    auto it = g_c.index.find(Key(name));
+#ifdef BOF3X_VITA
+    if (it != g_c.index.end() && !it->second.checked) {
+        static char error[512];
+        if (!Check(&g_c.index, error, sizeof error, &it)) bof3::Fatal("DIV-0089: the cache's %s", error);
+    }
+#endif
     if (it == g_c.index.end() || !it->second.held) return false;
     const Container& c = it->second;
     // static: LoadDatFile runs on a 16 KB coroutine stack, and no chunk's

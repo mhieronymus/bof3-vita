@@ -735,12 +735,16 @@ void WavDump_Start() {
     } else {
         // Null where no DSOUND.dll is loaded - on POSIX always (os/module.h),
         // where the slot holds the SDL3 layer's Create or nothing the dump knows.
+#ifdef BOF3X_VITA
+        Fatal("wav: only SDL audio is available on Vita");
+#else
         void* const real = os::ModuleExportByOrdinal("dsound.dll", 1);
         if (!real) Fatal("wav: DSOUND.dll is not loaded, or has no DirectSoundCreate (#1), and the slot is not the SDL3 layer's Create");
         if (held != real)
             Fatal("wav: the import slot 0x%08X holds %p, neither DSOUND.dll's DirectSoundCreate %p nor the SDL3 layer's Create",
                   static_cast<unsigned>(Imp_DirectSoundCreate_addr), held, real);
         holder = "DSOUND.dll's DirectSoundCreate";
+#endif
     }
     g_real_create = reinterpret_cast<long (__stdcall*)(const void*, void**, void*)>(held);
     PatchSlotWord(slot, OwnCode(&HookDirectSoundCreate));

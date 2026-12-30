@@ -85,7 +85,7 @@ std::int32_t IDiv(std::int32_t num, std::int32_t den BOF3_IDIV_SITE) {
     std::int32_t q;
 #if defined(__i386__) || defined(__x86_64__)
     __asm__ volatile("cltd\n\tidivl %2" : "=a"(q) : "a"(num), "r"(den) : "edx", "cc");
-#elif defined(__aarch64__)
+#elif (defined(__aarch64__) || defined(BOF3X_VITA))
     guest_divide::Check(num, den, "menu_2.cpp IDiv", BOF3_IDIV_SITE_ARGS);
     q = num / den;
 #else

@@ -198,7 +198,8 @@ bool Cull(unsigned char* object, short x, short y, int draw, int flag) {
     const bool y_out = y > 0x130 || y < -0x40;
     if (y_out || x > 0x180 + flag || x < -0x40 - flag) object[0] |= 0x80;
     else object[0] &= 0x7F;
-    return !(y_out || x > 0x180 + draw || x < -0x40 - draw);
+    const int rows = Widescreen_Rows(draw);
+    return !(y > 0x130 + rows || y < -0x40 - rows || x > 0x180 + draw || x < -0x40 - draw);
 }
 
 void Draw() {

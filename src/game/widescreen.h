@@ -17,6 +17,19 @@
 #pragma once
 
 #include <cstdint>
+#ifdef BOF3X_VITA
+#include "vita/options.h"
+#endif
+
+// DIV-0277: pass the draw's columns so unarmed self-tests keep zero margins.
+// Only the expanded Vita view adds rows. Sprite logic retains its old flags.
+inline constexpr int Widescreen_Rows(unsigned columns) {
+#ifdef BOF3X_VITA
+    return vita::rows(columns);
+#else
+    return 0;
+#endif
+}
 
 // Extra columns each side of the 320-wide view: 53 under BOF3X_WIDE=1, 120
 // under BOF3X_WIDE=2, 32 under BOF3X_WIDE=3, 0 otherwise. The environment is the start's, any other

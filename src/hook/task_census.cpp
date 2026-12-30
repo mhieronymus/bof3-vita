@@ -95,6 +95,12 @@ bool AfterCall(std::uintptr_t a) {
     std::uint32_t insn;
     std::memcpy(&insn, Native(a) - 4, sizeof insn);
     return bof3::a64::IsCall(insn);
+#elif defined(BOF3X_VITA)
+    if (!(a & 1) || !Executable(a - 5)) return false;
+    std::uint16_t h[2];
+    std::memcpy(h, Native(a - 5), sizeof h);
+    return (h[1] & 0xff87) == 0x4780 ||
+           ((h[0] & 0xf800) == 0xf000 && (h[1] & 0xd000) == 0xd000);
 #else
 #error "task_census: no call encoding for this architecture"
 #endif

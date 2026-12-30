@@ -71,7 +71,7 @@ struct Entry {
     std::uint8_t languages;        // kLang* bits, or kLangAny
 };
 
-inline constexpr std::size_t kSwitchCount = 257;
+inline constexpr std::size_t kSwitchCount = 261;
 inline constexpr Switch kSwitches[kSwitchCount] = {
     {SwitchForm::Name, "Save_WriteFile", 0, 14},   // DIV-0002
     {SwitchForm::Name, "File_OpenWrite", 0, 14},   // DIV-0003
@@ -330,9 +330,13 @@ inline constexpr Switch kSwitches[kSwitchCount] = {
     {SwitchForm::Ini, "ini:cheat.keep_hp=0", 4, 13},   // DIV-0273
     {SwitchForm::Ini, "ini:cheat.keep_ap=0", 4, 13},   // DIV-0274
     {SwitchForm::Ini, "ini:ranked=1", 4, 6},   // DIV-0276
+    {SwitchForm::Ini, "ini:wide=0", 4, 4},   // DIV-0277
+    {SwitchForm::Ini, "ini:vita.fast=1", 4, 9},   // DIV-0277
+    {SwitchForm::Ini, "ini:vita.battle=1", 4, 11},   // DIV-0277
+    {SwitchForm::Ini, "ini:vita.encounters=100", 4, 15},   // DIV-0277
 };
 
-inline constexpr std::size_t kEntryCount = 276;
+inline constexpr std::size_t kEntryCount = 277;
 inline constexpr Entry kEntries[kEntryCount] = {
     {1, "Re-encode `capcom.avi` from Indeo 5 to Cinepak",
      Tier::Intent, State::Active, 0, 0, 0, true, Player::Never, 0, kLangAny},
@@ -886,6 +890,8 @@ inline constexpr Entry kEntries[kEntryCount] = {
      Tier::Extension, State::Active, 0, 256, 0, false, Player::Never, 0, kLangAny},
     {276, "Protect ranked play: a lock on what ends a ranked run",
      Tier::Extension, State::Active, 0, 256, 1, false, Player::Yes, 0, kLangAny},
+    {277, "Fit the Vita screen and let the player change battle pacing",
+     Tier::Extension, State::Active, 0, 257, 4, true, Player::Yes, 0, kLangAny},
 };
 
 // The switches of one entry.

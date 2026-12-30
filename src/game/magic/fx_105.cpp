@@ -517,7 +517,7 @@ S24_EXPORT void __cdecl Fx105_MoteDraw(void) {
     const int wide = static_cast<int>(Widescreen_Cull());
     if (sx > 0x180 + wide || sx < -0x40 - wide) return;
     const short sy = S16(sc + 0x30);
-    if (sy > 0x130 || sy < -0x40) return;
+    if (sy > 0x130 + Widescreen_Rows(wide) || sy < -0x40 - Widescreen_Rows(wide)) return;
     const unsigned char* part = Mem(static_cast<std::uint32_t>(static_cast<std::int32_t>(rv::As<records::BattleTask>(sc)->frames)) + rv::As<records::BattleTask>(sc)->frame_word);
     const unsigned char count = part[0];
     ++part;

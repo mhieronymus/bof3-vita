@@ -17,6 +17,7 @@
 
 namespace bof3::os {
 
+#ifndef BOF3X_VITA
 StackRange CurrentStack() noexcept {
     // On a stack of the program's own (os/own_stack.h), that stack's range.
     StackRange own;
@@ -58,6 +59,7 @@ StackRange CurrentStack() noexcept {
 }
 
 // No sampler on POSIX (os/sampler.h): every call says so.
+#endif
 bool CanSampleThreads() noexcept { return false; }
 
 SampledThread* SampleThisThread() noexcept {

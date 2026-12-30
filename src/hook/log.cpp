@@ -212,7 +212,7 @@ void LogOpen(void* dll_module) {
     // sign-in runs the program for a moment, with no game) opens no log: the
     // file is the last game's, which a player sends with a report.
     if (os::GetEnv("BOF3X_RA_ACCOUNT", nullptr, 0) > 0) return;
-#if defined(__ANDROID__)
+#if defined(__ANDROID__) || defined(BOF3X_VITA)
     // Android (docs/android-round.md 8.3, seam 8): the module is libmain.so in
     // the app's library folder, which the app cannot write. The log is
     // bof3x.log in the home, which the start puts in BOF3X_HOME
@@ -321,6 +321,12 @@ Utf8Path::Utf8Path(const wchar_t* path) {
 }
 
 void Log(const char* fmt, ...) {
+#ifdef BOF3X_VITA
+    // Thousands of routine binding records can keep the card busy through
+    // launch. Keep the totals, refusals, errors and runtime diagnostics.
+    if (!std::strncmp(fmt, "inject  ON", 10) || !std::strncmp(fmt, "patch   ON", 10) ||
+        !std::strncmp(fmt, "retarget ON", 11) || !std::strncmp(fmt, "bind:   ", 8)) return;
+#endif
     char buf[1024];
     va_list ap;
     va_start(ap, fmt);

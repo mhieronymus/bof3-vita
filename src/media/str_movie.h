@@ -44,9 +44,15 @@ public:
     // `data` stays the caller's and must outlive the movie.
     bool Open(const std::uint8_t* data, std::size_t size, char* why, std::size_t why_n);
 
-    // The doubled picture: twice the stream's width and height (640 x 480).
-    std::uint32_t Width() const { return width_ * 2; }
-    std::uint32_t Height() const { return height_ * 2; }
+    // Vita scales the stream with the GPU. Other backends expect the
+    // PlayStation picture doubled to the PC movie's 640 x 480.
+#ifdef BOF3X_VITA
+    static constexpr unsigned kScaleFactor = 1;
+#else
+    static constexpr unsigned kScaleFactor = 2;
+#endif
+    std::uint32_t Width() const { return width_ * kScaleFactor; }
+    std::uint32_t Height() const { return height_ * kScaleFactor; }
     std::uint32_t FrameCount() const { return static_cast<std::uint32_t>(frames_.size()); }
     // Seconds a frame: total sectors / (150 * frames). The disc reads 150
     // sectors a second.
@@ -55,8 +61,8 @@ public:
     // Decodes the next frame. False at the end (`why` empty) or on a fault in
     // the bitstream (`why` says what; the picture is then half made).
     bool NextFrame(char* why, std::size_t why_n);
-    // The last frame, doubled: Width() x Height() of 0x00RRGGBB, rows top-down.
-    const std::uint32_t* Frame() const { return doubled_.data(); }
+    // The last frame: Width() x Height() of 0x00RRGGBB, rows top-down.
+    const std::uint32_t* Frame() const { return kScaleFactor == 1 ? raw_.data() : doubled_.data(); }
     // The same without the doubling: the stream's width x height.
     const std::uint32_t* RawFrame320() const { return raw_.data(); }
 

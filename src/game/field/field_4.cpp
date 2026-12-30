@@ -161,6 +161,8 @@ std::uint32_t DirectionInPointer(const unsigned char* sc) {
     std::uint32_t v = AddressEventOps(sc);
 #if defined(__i386__) || defined(__x86_64__)
     __asm__ volatile("movb 8(%1), %b0" : "+q"(v) : "r"(sc) : "memory");
+#elif defined(BOF3X_VITA)
+    v = (v & ~255u) | reinterpret_cast<const unsigned char*>(sc)[8];
 #elif defined(__aarch64__)
     std::uint32_t byte;   // no byte register: the byte loaded, then inserted as bits 0..7 of v
     __asm__ volatile("ldrb %w1, [%2, #8]\n\tbfi %w0, %w1, #0, #8" : "+r"(v), "=&r"(byte) : "r"(sc) : "memory");
@@ -175,7 +177,7 @@ std::int32_t Idiv(std::int32_t dividend, std::int32_t divisor BOF3_IDIV_SITE) {
     std::int32_t quotient;
 #if defined(__i386__) || defined(__x86_64__)
     __asm__ volatile("cltd\n\tidivl %2" : "=a"(quotient) : "a"(dividend), "r"(divisor) : "edx", "cc");
-#elif defined(__aarch64__)
+#elif (defined(__aarch64__) || defined(BOF3X_VITA))
     guest_divide::Check(dividend, divisor, "field_4.cpp Idiv", BOF3_IDIV_SITE_ARGS);
     quotient = dividend / divisor;
 #else
@@ -1817,6 +1819,9 @@ extern "C" const unsigned char* __cdecl Area_ZoneAt(unsigned x_arg, unsigned z_a
 //
 // DIVERGENCE DIV-0270: under BOF3X_NO_BATTLES=1 the count of steps is set to 0
 // and the answer is 0, as in a Smoke step.
+#ifdef BOF3X_VITA
+#include "vita/options.h"
+#endif
 extern "C" unsigned char __cdecl Field_EncounterDue(void) {
     if (Cheats_NoRandomBattles()) {
         Field_StepCount = 0;
@@ -1836,6 +1841,15 @@ extern "C" unsigned char __cdecl Field_EncounterDue(void) {
     }
     if (event_ops::Word(event_ops::At(::bof3::Img(ObjTrio_addr) + 0x134)) == 0) return 0;
     std::uint32_t edge = Field_StepCount;
+#ifdef BOF3X_VITA
+    // Scale distance at the random encounter threshold only. Smoke still
+    // counts real steps and scripted fights never call this check.
+    if (!vita::encounters.value()) {
+        Field_StepCount = 0;
+        return 0;
+    }
+    edge = vita::encounterSteps(edge);
+#endif
     if (rv::Bytes(ObjTrio)[0x128] < 4) edge = edge * 7 / 10;
     if (edge < event_ops::Word(event_ops::At(::bof3::Img(ObjTrio_addr) + 0x134))) return 0;
     if (rv::Bytes(ObjTrio)[0x138] & 1) return 0;

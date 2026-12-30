@@ -145,7 +145,7 @@ std::int32_t Mul(std::int32_t a, std::int32_t b) {
 }
 
 // `cdq` / `idiv`: the original's signed division, the divide fault included.
-#if defined(__aarch64__)
+#if (defined(__aarch64__) || defined(BOF3X_VITA))
 // The aarch64 arm, C++ (docs/arm64-linux-round.md 1.2, A1-e): an aarch64
 // `sdiv` raises nothing - by the Arm architecture's pseudocode a zero divisor
 // gives 0 and -2^31 / -1 gives -2^31 (from memory, not read today) - and in
@@ -2321,12 +2321,12 @@ extern "C" void* __cdecl Scenario_CodeLookup(std::uint32_t word) { return ::bof3
     "popq %%rcx\n\t"
 #elif defined(__x86_64__)
 #error "Scenario_CallA, Scenario_CallB: a 64-bit build is the based one (BOF3X_BASED; docs/wide-image-stage-d.md)"
-#elif defined(__aarch64__) && defined(BOF3X_BASED)
+#elif (defined(__aarch64__) || defined(BOF3X_VITA)) && defined(BOF3X_BASED)
 // The aarch64 halves (A1-e): the same three steps, the lookup the same
 // function, the text game/register_entry_aarch64.h's BOF3_A64_SCENARIO_CALL
 // (AAPCS64's argument registers kept across it).
 extern "C" void* __cdecl Scenario_CodeLookup(std::uint32_t word) { return ::bof3::CodeLookup(word); }
-#elif defined(__aarch64__)
+#elif (defined(__aarch64__) || defined(BOF3X_VITA))
 #error "Scenario_CallA, Scenario_CallB: an aarch64 build is the based one (BOF3X_BASED; cmake/linux_target.cmake)"
 #endif
 
@@ -2371,7 +2371,7 @@ extern "C" __attribute__((naked)) void __cdecl Scenario_CallA(unsigned) {
         "jmp *%%rax"
         :
         : "i"(0x8034E0), "i"(0x660B84));
-#elif defined(__aarch64__)
+#elif (defined(__aarch64__) || defined(BOF3X_VITA))
     // The x86-64 arm's steps by AAPCS64 (game/register_entry_aarch64.h): n
     // in w0, the rest in x1..x7, q0..q7 and the caller's stack, untouched;
     // the entry sees w0 = n & 0xFF. Each VA split in halves for movz / movk.
@@ -2423,7 +2423,7 @@ extern "C" __attribute__((naked)) void __cdecl Scenario_CallB(unsigned) {
         "jmp *%%rax"
         :
         : "i"(0x8034E0), "i"(0x660BD4));
-#elif defined(__aarch64__)
+#elif (defined(__aarch64__) || defined(BOF3X_VITA))
     // Scenario_CallA's aarch64 arm (above) on Scenario_CallBTables.
     asm(BOF3_A64_SCENARIO_CALL
         :

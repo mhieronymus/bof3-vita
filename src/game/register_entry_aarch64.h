@@ -38,7 +38,16 @@
 // (wave M0, M0-c).
 #pragma once
 
-#if defined(__aarch64__)
+#if defined(BOF3X_VITA)
+// AAPCS32: forward the four core argument registers and the caller's stack.
+#define BOF3_A64_TABLE_JUMP(table) "ldr ip, =" #table "\n ldr pc,[ip,#%c0]"
+#define BOF3_A64_SCENARIO_CALL \
+    "uxtb r0,r0\n push {r0-r4,lr}\n vpush {d0-d7}\n" \
+    "ldr r1,=Bof3_Window\n ldr r1,[r1]\n movw r2,#%c0\n movt r2,#%c1\n" \
+    "ldrsb r2,[r1,r2]\n movw r3,#%c2\n movt r3,#%c3\n add r3,r1\n" \
+    "ldr r2,[r3,r2,lsl #2]\n add r2,r1\n ldr r0,[r2,r0,lsl #2]\n" \
+    "bl Scenario_CodeLookup\n mov ip,r0\n vpop {d0-d7}\n pop {r0-r4,lr}\n bx ip"
+#elif defined(__aarch64__)
 
 #include "common/asm_name.h"
 

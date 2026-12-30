@@ -183,6 +183,11 @@ void ReadWhole(const char* path, std::vector<std::uint8_t>* out) {
 // the scene change that first plays it. A track with no file is not an error
 // - it plays the song under it, or its MP3.
 void CheckCache(const char* dir) {
+#ifdef BOF3X_VITA
+    // LoadFile checks the song and parses its bank before playback.
+    bof3::Log("Vita: validate songs and banks in %s on use", dir);
+    return;
+#endif
     char pattern[kPathMax + 1];
     std::snprintf(pattern, sizeof pattern, "%s\\*.DAT", dir);
     // A folder that is not there cannot be listed; one with no .DAT holds no song.

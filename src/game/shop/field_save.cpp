@@ -1012,9 +1012,9 @@ extern "C" void __cdecl Menu_DrawBlackScreen(void) {
     auto* const t = rv::As<records::GpuTile>(p);   // a TILE: Gpu_SetTile's packet
     const float wide = static_cast<float>(Widescreen_Live());   // DIV-0041: the black covers a wide picture whole
     t->x = 0.0f - wide;   // not -wide: that is -0.0f when wide is 0
-    t->y = 0.0f;
+    t->y = 0.0f - Widescreen_Rows(wide);
     t->w = 320.0f + 2 * wide;
-    t->h = 240.0f;
+    t->h = 240.0f + 2 * Widescreen_Rows(wide);
     t->r = 0;
     t->g = 0;
     t->b = 0;

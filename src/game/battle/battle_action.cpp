@@ -1562,7 +1562,7 @@ extern "C" __attribute__((disable_tail_calls)) void __cdecl BattleRoundEnd_Check
     for (unsigned i = 0; i < enemies; ++i) move_script::At(::bof3::Img(Battle_Enemies_addr) + i * battle_turn_steps::at::kEnemyStride)[battle_turn_steps::at::kEFlags + 1] &= 0x7F;
     const std::uint32_t round = static_cast<std::uint32_t>(move_script::Long(move_script::At(::bof3::Img(battle_turn_steps::at::kRounds.v)))) + 1;
     move_script::SetLong(move_script::At(::bof3::Img(battle_turn_steps::at::kRounds.v)), static_cast<std::int32_t>(round));
-    bof3::Achievements_RoundCounted(round);   // IDEAS I76: the round now starting, for the event that keys on it (no change to the battle)
+    if constexpr (bof3::kAchievementServices) bof3::Achievements_RoundCounted(round);   // IDEAS I76
     BattlePhases_B7A = 0;
     battle_turn_steps::g.tick_counters();
     BattleE4_Step2 = 0;

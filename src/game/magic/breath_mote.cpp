@@ -725,6 +725,8 @@ S28_EXPORT void __cdecl Thunderbreath_DrawOrb(void) {
 extern "C" __attribute__((naked)) void __cdecl Port_DroppedCall(unsigned char) {
 #if defined(__i386__) || defined(__x86_64__)
     asm volatile("ret\n\tint3\n\tint3\n\tint3\n\tint3\n\tint3\n\tint3\n\tint3");
+#elif defined(BOF3X_VITA)
+    asm("bx lr");
 #elif defined(__aarch64__)
     asm volatile("ret");   // no BOF3X_ORIGINAL on aarch64 (no Capcom code runs there): nothing writes over it
 #else

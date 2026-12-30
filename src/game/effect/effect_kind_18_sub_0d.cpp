@@ -459,8 +459,8 @@ extern "C" void __cdecl EffectKind18Sub0D_DrawGlow(int column) {
     const float fill = static_cast<float>(Widescreen_Cull());   // DIV-0041 (UC2): x out by the columns
     if (!(F(::bof3::Img(0x903820)) >= F(at::kCullLeft) - fill)) return;
     if (F(::bof3::Img(0x903820)) > F(at::kCullRight) + fill) return;
-    if (!(F(::bof3::Img(0x903824)) >= F(at::kCullTop))) return;
-    if (F(::bof3::Img(0x903824)) > F(at::kCullBottom)) return;
+    if (!(F(::bof3::Img(0x903824)) >= F(at::kCullTop) - Widescreen_Rows(fill))) return;
+    if (F(::bof3::Img(0x903824)) > F(at::kCullBottom) + Widescreen_Rows(fill)) return;
     if (depth == 0) return;
     SH_CALL(Gpu_SetDrawMode)(Prim(), 0, 1, 0xB5, 0);
     SH_CALL(MapView_LinkPrimAt)(x, z, 1, 0xC);

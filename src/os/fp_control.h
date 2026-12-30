@@ -54,6 +54,20 @@ inline bool LoadCarried(const CarriedMode* from) {
     return true;
 }
 
+#elif defined(BOF3X_VITA)
+inline std::uint32_t Fpcr() {
+    std::uint32_t v;
+    asm volatile("vmrs %0, fpscr" : "=r"(v));
+    return v;
+}
+inline void SetFpcr(std::uint32_t v) { asm volatile("vmsr fpscr, %0" : : "r"(v)); }
+inline constexpr std::uint32_t kFpcrControl = 0x03c09f00, kFpcrDefault = 0;
+struct CarriedMode { std::uint32_t rounding; };
+inline void SaveCarried(CarriedMode* to) { to->rounding = Fpcr() & kFpcrControl; }
+inline bool LoadCarried(const CarriedMode* from) {
+    SetFpcr((Fpcr() & ~kFpcrControl) | from->rounding);
+    return true;
+}
 #elif defined(__aarch64__)
 
 // FPCR (Arm ARM, FPCR): the rounding mode and the flush, NaN and trap

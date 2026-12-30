@@ -182,8 +182,11 @@ void Idct(const std::int32_t* block, std::int32_t* out) {
     for (int pass = 0; pass < 2; ++pass) {
         for (int x = 0; x < 8; ++x) {
             for (int y = 0; y < 8; ++y) {
-                std::int64_t sum = 0;
-                for (int z = 0; z < 8; ++z) sum += static_cast<std::int64_t>(source[y + z * 8]) * (kScale[x + z * 8] >> 3);
+                // Block clamps to +/-1024. With eight factors of magnitude
+                // <=4096, pass one gives at most 4096 after the shift.
+                // Even pass two's unshifted sum fits in 28 magnitude bits.
+                std::int32_t sum = 0;
+                for (int z = 0; z < 8; ++z) sum += source[y + z * 8] * (kScale[x + z * 8] >> 3);
                 target[x + y * 8] = static_cast<std::int32_t>((sum + 0xFFF) >> 13);
             }
         }
@@ -233,7 +236,13 @@ bool Block(BitReader& br, std::uint32_t qscale, std::int32_t* out, char* why, st
         }
     }
     if (br.Overrun()) return Fail(why, why_n, "the bitstream ends inside a block");
-    Idct(coef, out);
+    if (!k) {
+        // A DC-only block produces the same value at all 64 positions.
+        // Keep both roundings, even for negative values.
+        const auto dc_pass = [](int v) { return (v * (kScale[0] >> 3) + 0xFFF) >> 13; };
+        const int value = dc_pass(dc_pass(coef[0]));
+        for (int i = 0; i < 64; ++i) out[i] = value;
+    } else Idct(coef, out);
     return true;
 }
 
@@ -367,7 +376,7 @@ bool StrMovie::Open(const std::uint8_t* data, std::size_t size, char* why, std::
     }
     frame_seconds_ = static_cast<double>(sectors) / (150.0 * static_cast<double>(frames_.size()));
     raw_.assign(static_cast<std::size_t>(width_) * height_, 0);
-    doubled_.assign(static_cast<std::size_t>(width_) * height_ * 4, 0);
+    if constexpr (kScaleFactor == 2) doubled_.assign(static_cast<std::size_t>(width_) * height_ * 4, 0);
     data_ = data;
     return true;
 }
@@ -405,6 +414,7 @@ bool StrMovie::NextFrame(char* why, std::size_t why_n) {
     if (data_ == nullptr || decoded_ >= frames_.size()) return false;
     if (!DecodeFrame(frames_[decoded_], why, why_n)) return false;
     ++decoded_;
+    if constexpr (kScaleFactor == 1) return true;
     const std::size_t w = width_, h = height_;
     for (std::size_t row = 0; row < h; ++row) {
         const std::uint32_t* src = raw_.data() + row * w;

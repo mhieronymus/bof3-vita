@@ -83,7 +83,7 @@ std::int32_t Idiv(std::int32_t dividend, std::int32_t divisor BOF3_IDIV_SITE) {
     std::int32_t quotient;
 #if defined(__i386__) || defined(__x86_64__)
     __asm__ volatile("cltd\n\tidivl %2" : "=a"(quotient) : "a"(dividend), "r"(divisor) : "edx", "cc");
-#elif defined(__aarch64__)
+#elif (defined(__aarch64__) || defined(BOF3X_VITA))
     guest_divide::Check(dividend, divisor, "event_script.cpp Idiv", BOF3_IDIV_SITE_ARGS);
     quotient = dividend / divisor;
 #else

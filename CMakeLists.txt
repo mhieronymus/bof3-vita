@@ -1,5 +1,9 @@
 cmake_minimum_required(VERSION 3.25)
 project(bof3x VERSION 0.6.4 LANGUAGES CXX)
+if(VITA)
+  include(cmake/vita.cmake)
+  return()
+endif()
 # The resource compiler is Windows' alone: the version resources, the icon and
 # the launchers' manifest. The Linux build (--preset linux-x86_64,
 # cmake/linux_target.cmake) has no .rc file to compile.

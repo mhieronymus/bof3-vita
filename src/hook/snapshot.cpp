@@ -89,7 +89,7 @@ constexpr U kSummaryBytes = 0x1C;
 // the frames are about twice as deep and docs/x64-build-design.md 7.4
 // estimates 0x8000 (kSlice64), the number stage C's stackwatch run on the
 // routes settles - the task switch's constant and this one must then agree.
-constexpr U kSlice = sizeof(void*) == 8 ? 0x8000 : 0x4000;
+constexpr U kSlice = task_sched::kStackSize;
 static_assert(kSlice == task_sched::kStackSize, "the arena's slice is the task switch's");
 static_assert(task_yield::kTasks == task_sched::kTasks, "one yield entry a task record");
 constexpr U kArenaBytes = 4 * kSlice;

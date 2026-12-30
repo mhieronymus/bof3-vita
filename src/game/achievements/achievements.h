@@ -12,6 +12,11 @@
 #pragma once
 
 namespace bof3 {
+#ifdef BOF3X_VITA
+inline constexpr bool kAchievementServices = false;
+#else
+inline constexpr bool kAchievementServices = true;
+#endif
 
 // Once, at the top of our Game_WinMain: reads BOF3X_ACHIEVEMENTS (unset or
 // "none": off; "recomp": Recomp Achievements; "retroachievements": the

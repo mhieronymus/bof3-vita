@@ -51,7 +51,7 @@ public:
     // answers null, as the C runtime does.
     static constexpr std::size_t kMaxRequest = 0xFFFFFFE0u;
 
-    constexpr LowArena() = default;
+    LowArena() = default;
     LowArena(const LowArena&) = delete;
     LowArena& operator=(const LowArena&) = delete;
 

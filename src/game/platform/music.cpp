@@ -770,7 +770,7 @@ extern "C" void __cdecl Music_SetVolume(float volume) {
 // (docs/x64-asm-policy.md 8 unit 4): on i686 pushed as the body's argument,
 // on x86-64 one jump, since the caller's ecx is the first argument register
 // already.
-#if defined(__aarch64__)
+#if (defined(__aarch64__) || defined(BOF3X_VITA))
 // The aarch64 arms of the three ecx entries in this file, C++
 // (docs/arm64-linux-round.md 1.3 row 4, A1-e): Capcom's ecx is the first
 // argument register on a 64-bit build - rcx on x86-64 by the Win64 rule, x0
@@ -804,7 +804,7 @@ extern "C" __attribute__((naked)) int __cdecl Music_Halt(void) {
 // pair by width (docs/x64-asm-policy.md 8 unit 4) - on i686 pushed as the
 // body's argument, on x86-64 one jump, since the caller's ecx is the first
 // argument register already.
-#if defined(__aarch64__)
+#if (defined(__aarch64__) || defined(BOF3X_VITA))
 // Music_Halt's form (above).
 extern "C" int __cdecl Music_IsPlayingX0(std::uint32_t ecx) BOF3_ASM_NAME(Music_IsPlaying);
 extern "C" int __cdecl Music_IsPlayingX0(std::uint32_t ecx) { return SaveMenu_MusicPlayingBody(ecx); }
@@ -948,7 +948,7 @@ extern "C" void __cdecl SndStream_Stop(void) {
     StreamBuffer() = nullptr;
 }
 
-#if defined(__aarch64__)
+#if (defined(__aarch64__) || defined(BOF3X_VITA))
 // Music_Halt's form (above).
 extern "C" int __cdecl SndStream_IsPlayingX0(std::uint32_t ecx) BOF3_ASM_NAME(SndStream_IsPlaying);
 extern "C" int __cdecl SndStream_IsPlayingX0(std::uint32_t ecx) { return SoundRest_StreamPlayingBody(ecx); }

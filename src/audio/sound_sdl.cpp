@@ -494,6 +494,9 @@ void RenderLocked(std::int16_t* out, unsigned n) {
     }
 }
 
+#ifdef BOF3X_VITA
+bool g_vita_paused;
+#endif
 // SDL's callback, on its device thread: what the device wants more of.
 void SDLCALL Feed(void*, SDL_AudioStream* stream, int additional, int) {
     if (additional <= 0) return;
@@ -503,6 +506,10 @@ void SDLCALL Feed(void*, SDL_AudioStream* stream, int additional, int) {
     Guard g;
     while (frames) {
         const unsigned m = frames < kChunk ? frames : kChunk;
+#ifdef BOF3X_VITA
+        if (g_vita_paused) std::memset(out, 0, m * kOutChannels * 2);
+        else
+#endif
         RenderLocked(out, m);
         SDL_PutAudioStreamData(stream, out, static_cast<int>(m * kOutChannels * 2));
         frames -= m;
@@ -1478,4 +1485,15 @@ void SoundSdl_Start() {
         SDL_VERSIONNUM_MICRO(SDL_GetVersion()));
 }
 
+#ifdef BOF3X_VITA
+void VitaPauseAudio(bool pause) {
+    Guard lock;
+    g_vita_paused = pause;
+}
+unsigned VitaAudioQueueMs() {
+    if (!g_stream) return 0;
+    int bytes = SDL_GetAudioStreamQueued(g_stream);
+    return bytes > 0 ? unsigned(bytes) * 1000 / (2 * kOutChannels * kOutRate) : 0;
+}
+#endif
 }  // namespace bof3

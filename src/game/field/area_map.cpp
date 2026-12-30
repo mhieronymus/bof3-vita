@@ -393,7 +393,7 @@ std::int32_t Idiv(std::int32_t dividend, std::int32_t divisor BOF3_IDIV_SITE) {
     std::int32_t quotient;
 #if defined(__i386__) || defined(__x86_64__)
     __asm__ volatile("cltd\n\tidivl %2" : "=a"(quotient) : "a"(dividend), "r"(divisor) : "edx", "cc");
-#elif defined(__aarch64__)
+#elif (defined(__aarch64__) || defined(BOF3X_VITA))
     guest_divide::Check(dividend, divisor, "area_map.cpp Idiv", BOF3_IDIV_SITE_ARGS);
     quotient = dividend / divisor;
 #else
@@ -470,7 +470,8 @@ static void DrawQuads(const unsigned char* record, unsigned b1, unsigned b0) {
         Gte_StoreScreenXY(reinterpret_cast<std::uint32_t*>(prim + 8));
         const float sx = Get<float>(prim, 8), sy = Get<float>(prim, 0xC);
         const float cull = static_cast<float>(Widescreen_Cull());   // DIV-0041: the x cull out by the columns
-        if (sx > -100.0f - cull && sx < 420.0f + cull && sy > -150.0f && sy < 300.0f) {
+        const int rows = Widescreen_Rows(cull);
+        if (sx > -100.0f - cull && sx < 420.0f + cull && sy > -150.0f - rows && sy < 300.0f + rows) {
             Gpu_SetPolyFT4(prim);
             Gpu_SetShadeTex(prim, 0);
             alignas(4) short rest[12];
@@ -805,7 +806,8 @@ void BuildCell(unsigned char* cell, int layer, int threshold) {
     // x87 fcomp as the original has it: an unordered x or y is culled too.
     // The x bounds are -50 / 370 unless the view is wide (DIV-0041,
     // src/game/widescreen.cpp, which sets them after every start-up fuzz).
-    if (!(sx >= Widescreen_TerrainLo) || !(sx <= Widescreen_TerrainHi) || !(sy >= -200.0f) || !(sy <= 290.0f)) {
+    const int rows = Widescreen_Rows(Widescreen_Cull());
+    if (!(sx >= Widescreen_TerrainLo) || !(sx <= Widescreen_TerrainHi) || !(sy >= -200.0f - rows) || !(sy <= 290.0f + rows)) {
         map_layers::g.release_cell(cell);
         return;
     }
@@ -1171,7 +1173,7 @@ const Callees kOriginals = {
     Gpu_SetPolyFT4, Gpu_SetShadeTex, Gte_RotTransPers4, Gfx_CommitPrim,
     Area_TestCondition,
 };
-Callees map_layers::g = kOriginals;
+Callees g = kOriginals;
 
 }  // namespace map_layers
 
@@ -1979,8 +1981,8 @@ extern "C" void __cdecl MapCell_DrawUprights(const unsigned char* record, unsign
     const float cull = static_cast<float>(Widescreen_Cull());
     if (!(MapView_ScreenXY[0] >= -80.0f - cull)) return;   // fcomp [0x5C4264]; test ah, 1
     if (MapView_ScreenXY[0] > 400.0f + cull) return;       // fcomp [0x5C4260]; test ah, 0x41
-    if (!(Float(::bof3::Img(kScreen1) + 4) >= -20.0f)) return;   // fcomp [0x5C422C]; test ah, 1
-    if (MapView_ScreenXY[1] > 260.0f) return;       // fcomp [0x5C425C]; test ah, 0x41
+    if (!(Float(::bof3::Img(kScreen1) + 4) >= -20.0f - Widescreen_Rows(cull))) return;
+    if (MapView_ScreenXY[1] > 260.0f + Widescreen_Rows(cull)) return;
     if (Byte(map_field_objects::at::UprightCountsAt() + e) == 0) return;
     map_field_objects::U d0, d1;
     std::memcpy(&d0, &depth0, 4);
@@ -2408,8 +2410,8 @@ extern "C" void __cdecl MapCell_DrawAnimated(const unsigned char* record, unsign
     const float cull = static_cast<float>(Widescreen_Cull());   // DIV-0041, as MapCell_DrawUprights
     if (!(MapView_ScreenXY[0] >= -60.0f - cull)) return;  // fcomp [0x5C4210]; test ah, 1
     if (MapView_ScreenXY[0] > 380.0f + cull) return;      // fcomp [0x5C420C]; test ah, 0x41
-    if (!(MapView_ScreenXY[1] >= -150.0f)) return; // fcomp [0x5C4200]; test ah, 1
-    if (Float(::bof3::Img(kScreen0) + 4) > 300.0f) return;      // fcomp [0x5C41FC]; test ah, 0x41
+    if (!(MapView_ScreenXY[1] >= -150.0f - Widescreen_Rows(cull))) return;
+    if (Float(::bof3::Img(kScreen0) + 4) > 300.0f + Widescreen_Rows(cull)) return;
     if (p == 0) return;
     const map_field_objects::U timing = DwordMapFieldObjects(record + 8);
     const map_field_objects::U t = DwordMapFieldObjects(AtMapFieldObjects(map_field_objects::at::FrameCounterAt())) % (timing & 0xFFu);
@@ -2747,14 +2749,15 @@ extern "C" void __cdecl AreaMap_DrawBackdrop(const unsigned char* entry) {
     const float wide = static_cast<float>(Widescreen_Live());
     const float left = 0.0f - wide;   // not -wide, which is -0.0f when wide is 0
     const float right = 320.0f + wide;
+    const int rows = Widescreen_Rows(wide);
     SetFloat(quad + 0x8, left);
-    SetDword(quad + 0xC, 0);
+    SetFloat(quad + 0xC, 0.0f - rows);
     SetFloat(quad + 0x18, right);
-    SetDword(quad + 0x1C, 0);
+    SetFloat(quad + 0x1C, 0.0f - rows);
     SetFloat(quad + 0x28, left);
-    SetFloat(quad + 0x2C, 240.0f);
+    SetFloat(quad + 0x2C, 240.0f + rows);
     SetFloat(quad + 0x38, right);
-    SetFloat(quad + 0x3C, 240.0f);
+    SetFloat(quad + 0x3C, 240.0f + rows);
     const std::uint32_t colour = Dword(entry + (Cond_ByteFF != 0 ? 12 : 8));
     for (unsigned shift = 0; shift < 3; ++shift) {
         const unsigned char top = Channel(colour, shift * 5), bottom = Channel(colour, 16 + shift * 5);
@@ -3107,7 +3110,7 @@ extern "C" void __cdecl AreaMap_SetHeight(unsigned x, unsigned z, unsigned value
 extern "C" __attribute__((naked)) unsigned char __cdecl MoveCmd_TestFB(short, short) {
 #if defined(__i386__) || defined(__x86_64__)
     asm("jmp " BOF3_SYM(FieldMisc_TestFB));
-#elif defined(__aarch64__)
+#elif (defined(__aarch64__) || defined(BOF3X_VITA))
     asm("b " BOF3_SYM(FieldMisc_TestFB));
 #else
 #error "MoveCmd_TestFB: no tail jump for this architecture"
@@ -3117,7 +3120,7 @@ extern "C" __attribute__((naked)) unsigned char __cdecl MoveCmd_TestFB(short, sh
 extern "C" __attribute__((naked)) unsigned char __cdecl MoveCmd_TestFC(short, short) {
 #if defined(__i386__) || defined(__x86_64__)
     asm("jmp " BOF3_SYM(FieldMisc_TestFC));
-#elif defined(__aarch64__)
+#elif (defined(__aarch64__) || defined(BOF3X_VITA))
     asm("b " BOF3_SYM(FieldMisc_TestFC));
 #else
 #error "MoveCmd_TestFC: no tail jump for this architecture"

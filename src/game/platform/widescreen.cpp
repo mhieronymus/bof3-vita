@@ -23,6 +23,9 @@
 // operand addresses are re-aimed at copies in this dll, as sprt_draw.cpp does
 // with its far-edge table. Disassembly 2026-09-23 (widescreen.md section 3b).
 #include "game/widescreen.h"
+#ifdef BOF3X_VITA
+#include "vita/options.h"
+#endif
 
 
 #include <cstdint>
@@ -397,8 +400,13 @@ namespace {
 // Widescreen_FrameBoundary's after. g_wanted is the one chosen, ahead of
 // g_mode until the frame boundary.
 constexpr unsigned kModes = 4;
+#ifdef BOF3X_VITA
+constexpr U kModeColumns[kModes] = {0, kColumns16x9, vita::expandedPad, kColumns16x9};
+const char* const kModeNames[kModes] = {"4:3", "16:9", "Vita", "16:9"};
+#else
 constexpr U kModeColumns[kModes] = {0, kColumns16x9, kColumns21x9, kColumns16x10};
 const char* const kModeNames[kModes] = {"4:3", "16:9", "21:9", "16:10"};
+#endif
 int g_mode = -1;
 unsigned g_wanted;
 
@@ -515,10 +523,11 @@ void Apply() {
     // whatever the camera: past that, what the ring covers is UC's measurement
     // and RG's to grow (IDEAS I37).
     constexpr U kLargestInset = (0x160 - 0) / 50 - 1;   // Inset() head-on (Cond_AngleFB 0x200) at distance 0
-    bof3::Log("DIV-0041    widescreen: %u columns a side (%u x 240), culls and staging at %u; terrain cull [%.0f, %.0f]; area-map frame ranges "
+    bof3::Log("DIV-0041    widescreen: %u columns a side (%u x %d), culls and staging at %u; terrain cull [%.0f, %.0f]; area-map frame ranges "
               "[%.0f, %.0f] and [%.0f, %.0f]; menu backdrop %u pair(s) more a side; cell inset asked %u lower a side "
               "(ceil(columns / 20)), applied %u%s (BOF3X_WIDE, BOF3X_WIDE_TERRAIN, BOF3X_WIDE_INSET)",
-              columns, 320 + 2 * columns, logic, Widescreen_TerrainLo, Widescreen_TerrainHi, Ranges()[kWideLo], Ranges()[kWideHi], Ranges()[kNarrowLo],
+              columns, 320 + 2 * columns, 240 + 2 * Widescreen_Rows(columns), logic, Widescreen_TerrainLo, Widescreen_TerrainHi,
+              Ranges()[kWideLo], Ranges()[kWideHi], Ranges()[kNarrowLo],
               Ranges()[kNarrowHi], g_backdrop_pairs, inset_asked, g_inset_columns,
               g_inset_columns >= kLargestInset ? " - the original's largest inset is 6, so the whole 28-column ring is walked"
                                                : "");
@@ -775,6 +784,9 @@ void Widescreen_CheckSlides() {
 void Widescreen_ArmFills() {
     g_fills_armed = true;
     if (g_live) bof3::Log("DIV-0041    full-frame fills at (%.0f, 0) %.0f x 240", Widescreen_FillX(), Widescreen_FillWidth());
+#ifdef BOF3X_VITA
+    if (bof3::os::GetEnv("BOF3X_SELFTEST_ONLY", nullptr, 0))
+#endif
     Widescreen_CheckSlides();
     // The faster slide: Field_RunTaskRecords (ours) puts Capcom's x back after
     // each handler, so the split is armed only while it is ours.

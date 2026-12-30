@@ -1030,7 +1030,7 @@ SC15_EXPORT void __cdecl Scena15_Run5(void) {
     case 0xE:
         if (!TimerDone()) return;
         Set(0x12);
-        bof3::Achievements_Event("ending_power");   // IDEAS I76: never saved, so reported here
+        if constexpr (bof3::kAchievementServices) bof3::Achievements_Event("ending_power");   // IDEAS I76
         ChangeArea(0xAC, 0x178000, 0x210000, 0x8C);
         Area_EnterTransition = 0xFF;
         Step(0xF);

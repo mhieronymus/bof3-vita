@@ -47,6 +47,9 @@
 #include "hook/input_script.h"
 #include "hook/log.h"
 #include "hook/run_speed.h"
+#ifdef BOF3X_VITA
+#include "vita/options.h"
+#endif
 #include "hook/snapshot.h"
 #include "hook/stallwatch.h"
 #include "hook/statehash.h"
@@ -733,8 +736,10 @@ extern "C" int __stdcall Game_WinMain(void* hinstance_, void* /*hprev*/, char* /
             if (g_speed != 1) bof3::Log("DIV-0048    speed x%d from the start (BOF3X_SPEED)", g_speed);
         }
     }
+#ifndef BOF3X_VITA
     bof3::Notice_Start();         // achievements-round.md D-1, D-4: BOF3X_NOTICES and BOF3X_NOTICE_TEST, once; before a poster starts
     bof3::Achievements_Start();   // IDEAS I76: BOF3X_ACHIEVEMENTS, once; only in our WinMain, as the frame's call is
+#endif
 
     if (!bof3::orig::Disc_Probe(StrWinMain(::bof3::Img(kStrCapcomAvi.v)), StrWinMain(::bof3::Img(kStrBof3Exe.v)))) {
         // DIVERGENCE DIV-0100: the probe's local test is CAPCOM.AVI in the
@@ -862,6 +867,15 @@ extern "C" int __stdcall Game_WinMain(void* hinstance_, void* /*hprev*/, char* /
                     quit = true;
                     break;
                 }
+#ifdef BOF3X_VITA
+                if (vita::PauseMenu()) {
+                    deadline_base = Now() + kFirstFrameMs;
+                    deadline_frames = 0;
+                    shown_last_pass = false;
+                    q_pass = 0;
+                    continue;
+                }
+#endif
                 if (!Game_Paused) bof3::InputScript_Latch();
                 else bof3::InputScript_PausedLatch();   // a recipe keeps its frame count through a pause
                 // The message step (game_window.h): the port's one
@@ -888,6 +902,9 @@ extern "C" int __stdcall Game_WinMain(void* hinstance_, void* /*hprev*/, char* /
                 // 2026-12-09). Such a wait is as long as the scene makes it, so the
                 // two-minute drop below is the scripted hold's alone.
                 const bool waited = bof3::RunSpeed_TakeWaited();
+#ifdef BOF3X_VITA
+                g_speed = vita::speed(Game_Mode == 5, vita::FastHeld());
+#endif
                 bool stream_hold = g_speed_scripted ? bof3::RunSpeed_StreamPlaying() : (g_speed != 1 && waited);
                 stream_hold_frames = stream_hold && g_speed_scripted ? stream_hold_frames + 1 : 0;
                 if (stream_hold_frames > 3600) {
@@ -898,6 +915,9 @@ extern "C" int __stdcall Game_WinMain(void* hinstance_, void* /*hprev*/, char* /
                     stream_hold_frames = 0;
                 }
                 const int want_speed = stream_hold ? 1 : g_speed;
+#ifdef BOF3X_VITA
+                vita::Tick(want_speed);
+#endif
                 if (want_speed != speed) {
                     // DIV-0048: the count so far at the old period becomes the
                     // base, so the change starts from the current deadline.
@@ -993,6 +1013,9 @@ extern "C" int __stdcall Game_WinMain(void* hinstance_, void* /*hprev*/, char* /
                     const bool shown = render::PresentCount() != presents;
                     if (g_frame_log && shown) q_present = static_cast<std::int64_t>(bof3::os::Counter());
                     in_between_due = speed == 1 && !Game_Paused && !bof3::InputScript_ShotPending();
+#ifdef BOF3X_VITA
+                    in_between_due &= vita::midpoint(vita::output.value(), static_cast<unsigned>(Frame_Counter));
+#endif
                     if (in_between_due && !(shown && shown_last_pass)) {
                         in_between_due = false;
                         render::NoInBetween("late");
@@ -1019,7 +1042,9 @@ extern "C" int __stdcall Game_WinMain(void* hinstance_, void* /*hprev*/, char* /
                     // its sheet; on this thread, which owns the window, and on
                     // the pump's stack (D444: AppKit's icon call went past the
                     // loop's room on a Mac, docs/macos-round.md "Wave M2 as run").
+#ifndef BOF3X_VITA
                     pump_stack::On([hwnd] { bof3::ExeIcon_Frame(hwnd); });
+#endif
                 }
                 // The wait: Sound_Tick on every spin, at least once a frame.
                 const std::int64_t q_wait = g_frame_log ? static_cast<std::int64_t>(bof3::os::Counter()) : 0;
@@ -1034,6 +1059,10 @@ extern "C" int __stdcall Game_WinMain(void* hinstance_, void* /*hprev*/, char* /
                     now = Now();
                     // PROTOTYPE (render/interp.h): half a period after the present, the
                     // frame just recorded halfway back to the one on screen.
+#ifdef BOF3X_VITA
+                    // A late extra draw would cause the next real one to be skipped.
+                    if (now > deadline - 8.0) in_between_due = false;
+#endif
                     if (in_between_due && !(now < deadline - g_frame_ms / 2)) {
                         in_between_due = false;
                         const unsigned mids = render::InBetweenCount();
@@ -1104,8 +1133,10 @@ extern "C" int __stdcall Game_WinMain(void* hinstance_, void* /*hprev*/, char* /
                 // done; the next iteration draws what the span then holds.
                 bof3::Snapshot_Pending();
                 bof3::QuickMenu_AfterPoint();   // F5's menu: a load it asked ran, or stays open refused
+#ifndef BOF3X_VITA
                 bof3::Achievements_Frame();     // IDEAS I76: once a pass, paused or not (the library's channel)
                 bof3::Notice_Frame();           // achievements-round.md D-1: the notice queue's times, in real time (log only)
+#endif
                 task_census::Frame();           // BOF3X_TASKCENSUS, diagnostic only: reads the task records and slices
                 task_guard::AfterFrame();       // BOF3X_TASKGUARD, diagnostic only: keeps the tasks' stacks, paints the room
             }
@@ -1153,6 +1184,8 @@ extern "C" __attribute__((naked)) void __cdecl Cfg_Load(void) {
         "call " BOF3_SYM(Shell_CfgLoadFrame) "\n\t"
         "addq $0x68, %rsp\n\t"
         "ret");
+#elif defined(BOF3X_VITA)
+    asm("push {r4,lr}\n sub sp,#64\n mov r0,sp\n bl Shell_CfgLoadFrame\n add sp,#64\n pop {r4,pc}");
 #elif defined(__aarch64__)
     asm(BOF3_A64_CFG_FRAME(Shell_CfgLoadFrame));   // game/register_entry_aarch64.h: the frame at sp, lr at frame + 0x48
 #else
@@ -1292,14 +1325,15 @@ extern "C" void __cdecl Gfx_DrawSkyGradient(unsigned r, unsigned g_, unsigned b)
     const float wide = static_cast<float>(Widescreen_Live());
     const float left = 0.0f - wide;   // not -wide: -0.0f when wide is 0
     const float right = 319.0f + wide;
-    SetFloat(quad + 0x2C, 239.0f);
-    SetFloat(quad + 0x3C, 239.0f);
+    const int rows = Widescreen_Rows(wide);
+    SetFloat(quad + 0x2C, 239.0f + rows);
+    SetFloat(quad + 0x3C, 239.0f + rows);
     quad[0x14] = quad[4] = static_cast<unsigned char>(r);
     quad[0x15] = quad[5] = static_cast<unsigned char>(g_);
     SetFloat(quad + 0x8, left);
-    SetDword(quad + 0xC, 0);
+    SetFloat(quad + 0xC, 0.0f - rows);
     SetFloat(quad + 0x18, right);
-    SetDword(quad + 0x1C, 0);
+    SetFloat(quad + 0x1C, 0.0f - rows);
     SetFloat(quad + 0x28, left);
     SetFloat(quad + 0x38, right);
     quad[0x16] = quad[6] = static_cast<unsigned char>(b);
@@ -1326,14 +1360,15 @@ extern "C" void __cdecl Gfx_DrawSunsetGlow(void) {
     const float wide = static_cast<float>(Widescreen_Live());
     const float left = 0.0f - wide;   // not -wide: -0.0f when wide is 0
     const float right = 320.0f + wide;
+    const int rows = Widescreen_Rows(wide);
     SetFloat(quad + 0x8, left);
-    SetDword(quad + 0xC, 0);
+    SetFloat(quad + 0xC, 0.0f - rows);
     SetFloat(quad + 0x14, right);
-    SetDword(quad + 0x18, 0);
+    SetFloat(quad + 0x18, 0.0f - rows);
     SetFloat(quad + 0x20, left);
-    SetFloat(quad + 0x24, 240.0f);
+    SetFloat(quad + 0x24, 240.0f + rows);
     SetFloat(quad + 0x2C, right);
-    SetFloat(quad + 0x30, 240.0f);
+    SetFloat(quad + 0x30, 240.0f + rows);
     std::int16_t step;
     std::memcpy(&step, Sprite_Current + 0x2E, sizeof step);
     quad[5] = 0;

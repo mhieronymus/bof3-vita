@@ -1,4 +1,7 @@
 #include "launcher/config.h"
+#ifdef BOF3X_VITA
+#include "vita/options.h"
+#endif
 
 #include "launcher/suites.h"
 #include "common/home.h"
@@ -180,6 +183,13 @@ void ConfigLoad(const std::string& text, Config& cfg, std::string& error) {
         if (eq == std::string::npos) continue;
         const std::string key = Trim(line.substr(0, eq));
         const std::string value = Trim(line.substr(eq + 1));
+#ifdef BOF3X_VITA
+        if (key.compare(0, 5, "vita.") == 0) {
+            for (auto* opt : vita::settings)
+                if (key == opt->key) opt->read(value);
+            continue;
+        }
+#endif
 
         if (key == "language") {
             if (ConfigLanguageKnown(value)) {
@@ -2446,6 +2456,11 @@ PresetPlan ConfigPresetPlan(const std::wstring& game_dir, const Config& cfg, Pre
     const std::uint8_t bit = PresetLanguageBit(plan.language);
     std::vector<std::string> names;
     for (const ledger::Entry& e : ledger::kEntries) {
+#ifndef BOF3X_VITA
+        // DIV-0277 is only present on Vita. In particular its default view
+        // must never override the desktop player's choice under DIV-0041.
+        if (e.id == 277) continue;
+#endif
         const PresetAction action = PresetClassify(preset, e, bit);
         if (action == PresetAction::kNone) continue;
         PresetPlan::Item item{&e, action, {}, {}};
