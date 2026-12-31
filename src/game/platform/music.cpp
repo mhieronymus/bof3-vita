@@ -597,7 +597,9 @@ extern "C" void* __cdecl Music_OpenDecoder(const void* file, unsigned size) {
     sound::g.mp3_memory_io(io);
     sound::g.mp3_set_io(decoder, io);
     char name[0x20];
-    sound::g.sprintf(name, Wide(const char*, ::bof3::Img(kMemoryName.v)), size, file);
+    // Open widens the second %X as a game address. On Vita the window
+    // base is nonzero even in the low 32 bits of a native pointer.
+    sound::g.sprintf(name, Wide(const char*, ::bof3::Img(kMemoryName.v)), size, static_cast<unsigned>(Low32(file)));
     if (sound::g.mp3_open(decoder, name, -1) != 0) return nullptr;
     return sound::g.mp3_start(decoder) == 0 ? decoder : nullptr;
 }

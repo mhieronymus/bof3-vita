@@ -1,6 +1,6 @@
 # PlayStation Vita
 
-**Status:** IN PROGRESS (2026-12-30). Experimental native ARMv7 build,
+**Status:** IN PROGRESS (2026-12-31). Experimental native ARMv7 build,
 title ID `BOF3XVITA`. **v0.9** (`00.90` on Vita) means the tested cases
 run at 30 FPS and a full playthrough is pending. Earlier test builds used
 01.xx numbers. The German PlayStation edition reached the title
@@ -179,6 +179,23 @@ arm-vita-eabi-g++ -nostdlib -static -mthumb -Wl,--gc-sections,-Ttext=0x20000,-e,
   build-vita/vita_battle.probe.o build-vita/battle_item_cmd.probe.o \
   build-vita/char.probe.o build-vita/msg_box.probe.o -lc -lgcc -o build-vita/battle
 qemu-arm -cpu cortex-a9 build-vita/battle
+
+# Test the address passed to the audio decoder.
+arm-vita-eabi-g++ -std=c++20 -Os -ffunction-sections -fdata-sections \
+  -fno-strict-aliasing -fomit-frame-pointer -mthumb -DBOF3X_VITA=1 -DBOF3X_BASED=1 \
+  -D__cdecl= -D__stdcall= -Ibuild-vita/gen -Isrc -Ithird_party -Wno-invalid-offsetof \
+  -c tools/probes/vita_stream.cpp -o build-vita/vita_stream.obj
+for f in game/platform/music game/crt_rest media/xa_clip media/resample; do
+  arm-vita-eabi-objcopy -R '.init_array*' -R '.ARM.exidx*' -R '.ARM.extab*' \
+    build-vita/CMakeFiles/bof3x.dir/src/$f.cpp.obj build-vita/${f##*/}.probe.o
+done
+arm-vita-eabi-objcopy -R '.init_array*' -R '.ARM.exidx*' -R '.ARM.extab*' \
+  build-vita/vita_stream.obj build-vita/vita_stream.probe.o
+arm-vita-eabi-g++ -nostdlib -static -mthumb \
+  -Wl,--wrap=snprintf,--gc-sections,-Ttext=0x20000,-e,_start \
+  build-vita/vita_stream.probe.o build-vita/music.probe.o build-vita/crt_rest.probe.o \
+  build-vita/xa_clip.probe.o build-vita/resample.probe.o -lc -lgcc -o build-vita/stream
+qemu-arm -cpu cortex-a9 build-vita/stream
 ```
 
 The options test covers geometry, frame scheduling, speed priority, step
@@ -190,6 +207,9 @@ and checks sleep, restart, exit, registers, stack data and pointer offsets.
 The draw test checks palette invalidation, blend states and a triangle strip's vertex pointer,
 format and count. The battle test checks the help message and confirmed
 ability for all three party slots, four pages and ten cursor positions.
+The stream test uses `Music_OpenDecoder`, `Crt_sprintf` and the decoder's
+name parser. It checks that the pointer survives a round trip through
+the name. The old code returned 2. The corrected code returned 0.
 QEMU runs the probes as freestanding Linux processes.
 It does not run the VPK.
 
@@ -264,3 +284,29 @@ showed the cursor and help text, defeated both miners and returned to
 the field. The log interval from opening `MAGIC120.DAT` to opening
 `BATL_RET.DAT` was 6,224 ms and 1,546 ms respectively. Both runs
 reloaded `AREA024.DAT` and continued rendering. No new dump appeared.
+
+### Tent rest, 00.90
+
+On 01.04, load a German save in the tent (area 90), use the book and
+select **Dich ausruhen**. The screen went black and the Vita reported
+`C2-12828-1`. The last stream in the log was `OYASUMI`. Two earlier
+dumps and the reproduction mapped to `memcmp` at ELF `0x8141BBB8`,
+called from `media::IsXaClip` (`arm-vita-eabi-addr2line` and `objdump -Cd`).
+
+The reproduction's stack held the native buffer address `0x84A1CE30`
+in the decoder's `size@address` string. The log placed the arena at
+`0x8452E000`, offset `0x02000000` in the Vita image. Adding the window
+base `0x8252E000` to the native address again gave `0x06F4AE30` after
+32-bit wraparound, exactly the failed read in `r0`. `Music_OpenDecoder`
+now passes the game address (`0x024EEE30` in this run) to `%X` with
+`Low32`. The decoder's `Wide` restores the original pointer. This keeps
+the existing jingle and the wait for playback to finish (DIV-0215).
+
+On 00.90, I loaded the same save twice on the Vita. I selected rest at
+normal speed and then with 4× fast-forward held. The log interval from
+opening `OYASUMI.DAT` to opening `PL034.DAT` was 7,456 ms and 7,001 ms
+respectively. The second run slowed to normal speed while waiting for
+audio and returned to 400% afterward. In both runs the party woke up,
+Ryu responded to movement and the game returned to 30 FPS with 60 FPS
+output at normal speed. No new dump appeared. The save and settings
+matched the pre-test copies byte for byte.
