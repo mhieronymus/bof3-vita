@@ -154,6 +154,103 @@ static void CellPackets() {
     SetOn(false);
 }
 
+// Two identical props and an actor change depth order relative to terrain.
+// A pan moves both props; one also moves independently on the next step.
+static void Sprites(unsigned draws) {
+    using namespace render;
+    using namespace render::interp;
+    SetOn(true);
+    Surface page{}, pose{};
+    TexVersion tex{}, other{};
+    tex.surface = &page;
+    other.surface = &pose;
+    std::vector<Vertex> v(draws * 6), out(v.size());
+    std::vector<Command> cmds(draws);
+    Frame f{v.data(), draws * 6, draws * 6, cmds.data(), draws, draws};
+    constexpr U a = 0x3000, b = 0x1000, actor = 0x2000;
+    auto record = [&](U step) {
+        ForgetDraws();
+        const U base = step % 2 ? 0x10000 : 0x20000;
+        ForgetPrims(base, base + 0x10000);
+        U ground = 0;
+        for (U i = 0; i < draws; ++i) {
+            auto& c = cmds[i];
+            c.kind = Cmd::kDraw;
+            c.first = i * 6;
+            c.count = 6;
+            const U slot = step % 2 ? draws - 1 - i : i;
+            const U id = slot == 1 ? a : slot == 3 ? b : slot == 6 ? actor : 0;
+            c.state.texture = id == actor && step == 1 ? &other : &tex;
+            const float x = 80 + (id ? slot : ground) * 4 + step * 8 + (id == b && step == 2 ? 16 : 0);
+            const float y = 110 - step * 4;
+            if (id) {
+                const U packet = base + i * 32;
+                TagPrim(packet, id);
+                NoteDraw(i, ObjectOf(packet), x, y);
+            } else NoteItem(i, ++ground);
+            for (U k = 0; k < c.count; ++k) {
+                auto& p = v[c.first + k];
+                // The new pose has a different extent relative to the feet.
+                p.x = x + (k & 1) * 16 - (id == actor && step == 1 ? 6 : 0);
+                p.y = y - (k % 3) * 8;
+            }
+        }
+    };
+    for (U step = 0; step < 3; ++step) {
+        record(step);
+        if (step) {
+            Stats stats{};
+            assert(BuildFrame(f, out.data(), 96, &stats));
+            assert(stats.by_ident == 3);
+            for (const auto& n : g_notes) if (n.object) {
+                for (U k = 0; k < 6; ++k) {
+                    const U j = cmds[n.index].first + k;
+                    assert(out[j].x == v[j].x - (step == 2 && n.object == b ? 12 : 4));
+                    assert(out[j].y == v[j].y + 2);
+                }
+            }
+        }
+        KeepFrame(f);
+    }
+    if (draws > kSmallFrame) {
+        // A new pose alone must not break the match. The actor can
+        // follow a prop into its old spot without exchanging places.
+        cmds[6].state.texture = &other;
+        g_notes[1].x -= 8;
+        for (U k = 0; k < 6; ++k) v[cmds[1].first + k].x -= 8;
+        g_notes[6].x -= 20;
+        for (U k = 0; k < 6; ++k) v[cmds[6].first + k].x -= 26;
+        Stats stats{};
+        assert(BuildFrame(f, out.data(), 96, &stats));
+        assert(stats.by_ident == 3 && !stats.relabelled);
+        assert(out[cmds[6].first].x == v[cmds[6].first].x + 10);
+        record(2);
+
+        // The game can put different party members in the same slots
+        // after a battle. The two figures themselves did not move.
+        std::swap(g_notes[1].object, g_notes[3].object);
+        assert(BuildFrame(f, out.data(), 96, &stats));
+        assert(stats.relabelled == 2 && stats.by_ident == 1);
+        for (U j = 0; j < v.size(); ++j)
+            assert(out[j].x == v[j].x && out[j].y == v[j].y);
+        std::swap(g_notes[1].object, g_notes[3].object);
+
+        // A newly visible prop has no old position, even when it shares
+        // the old texture. A teleport must also stay at its destination.
+        g_notes[1].object = 0x4000;
+        g_notes[3].x += 200;
+        for (U k = 0; k < 6; ++k) {
+            v[cmds[1].first + k].x += 8;
+            v[cmds[3].first + k].x += 200;
+        }
+        assert(BuildFrame(f, out.data(), 96, &stats));
+        assert(stats.by_ident == 1 && stats.unmatched == 2);
+        for (U i : {1u, 3u})
+            assert(out[cmds[i].first].x == v[cmds[i].first].x);
+    }
+    SetOn(false);
+}
+
 // The play clock adds or removes two dots in front of repeated UI pieces.
 // Each piece still has the same position, including on the blink frame.
 static void MenuBlink() {
@@ -274,5 +371,7 @@ int main() {
     Models(300, 0, true);
     Models(300, 8, true);
     CellPackets();
+    Sprites(32);
+    Sprites(300);
     MenuBlink();
 }

@@ -88,6 +88,11 @@ struct DrawNote {
 };
 std::vector<DrawNote> g_notes;
 
+bool SameAnchor(const Entry& e, const DrawNote& n) {
+    constexpr float kSame = 0.5f;  // target pixels
+    return std::fabs(e.ax - n.x) <= kSame && std::fabs(e.ay - n.y) <= kSame;
+}
+
 // The note of command `index`, null for none. The notes are in command order.
 const DrawNote* NoteOf(U index) {
     const auto at = std::lower_bound(g_notes.begin(), g_notes.end(), index, [](const DrawNote& n, U i) { return n.index < i; });
@@ -399,6 +404,32 @@ ItemIndex g_items;
 constexpr U kSmallFrame = 160;
 bool g_fast_history;
 U g_kept_commands;
+// Cell sprites have a stable owner even when depth sorting moves them
+// past a whole row of terrain or the next animation cel changes texture.
+std::vector<U> g_sprites;
+
+Entry* FindSprite(U object) {
+    auto it = std::lower_bound(g_sprites.begin(), g_sprites.end(), object,
+                               [](U i, U id) { return g_entries[i].object < id; });
+    for (; it != g_sprites.end() && g_entries[*it].object == object; ++it)
+        if (!g_entries[*it].used) return &g_entries[*it];
+    return nullptr;
+}
+
+// Party slots can be reassigned at battle end (rule 0 below). Only
+// scan the current notes if another sprite occupied this exact spot.
+bool SpriteRelabelled(const Entry& own, const DrawNote& n) {
+    if (SameAnchor(own, n)) return false;
+    for (U j : g_sprites) {
+        const auto& e = g_entries[j];
+        if (e.object == n.object || !SameAnchor(e, n)) continue;
+        return std::any_of(g_notes.begin(), g_notes.end(), [&](const DrawNote& m) {
+            return m.object && m.object != n.object && SameAnchor(own, m);
+        });
+    }
+    return false;
+}
+
 // NoteItem and NoteDraw only append in increasing command order.
 struct NoteCursor {
     std::size_t next = 0;
@@ -409,6 +440,7 @@ struct NoteCursor {
 };
 void KeepVita(const Frame& frame) {
     g_kept_commands = frame.n_commands;
+    g_sprites.clear();
     g_vertices.assign(frame.vertices, frame.vertices + frame.n_vertices);
     g_entries.clear();
     g_built_valid = false;
@@ -425,9 +457,11 @@ void KeepVita(const Frame& frame) {
             e.object = n->object;
             e.ax = n->x;
             e.ay = n->y;
+            if (e.object) g_sprites.push_back(static_cast<U>(g_entries.size()));
         }
         g_entries.push_back(e);
     }
+    std::sort(g_sprites.begin(), g_sprites.end(), [](U a, U b) { return g_entries[a].object < g_entries[b].object; });
     g_kept = true;
 }
 
@@ -455,6 +489,12 @@ bool BuildVita(const Frame& frame, Vertex* out, float max_move, Stats* stats) {
         Entry* match = nullptr;
         if (item) {
             match = g_items.find(item);
+        } else if (object) {
+            match = FindSprite(object);
+            if (match && SpriteRelabelled(*match, *note)) {
+                ++s.relabelled;
+                match = nullptr;
+            }
         } else {
             // Same ordinal first, then up to four slots either side. Once
             // a clock or cursor changes the list, prefer a stationary
@@ -464,11 +504,11 @@ bool BuildVita(const Frame& frame, Vertex* out, float max_move, Stats* stats) {
                 const int j = index + ((step & 1) ? -(step+1)/2 : step/2);
                 if (j < 0 || static_cast<U>(j) >= g_entries.size()) continue;
                 auto& e = g_entries[j];
-                if (e.used || e.item || e.object != object || e.count != c.count || e.surface != surface) continue;
+                if (e.used || e.item || e.object || e.count != c.count || e.surface != surface) continue;
                 const auto* was = g_vertices.data() + e.first;
-                if (!object && (was->u != now->u || was->v != now->v || (!surface && was->diffuse != now->diffuse))) continue;
+                if (was->u != now->u || was->v != now->v || (!surface && was->diffuse != now->diffuse)) continue;
                 if (!match) match = &e;
-                if (object || (!shifted && step == 0)) break;
+                if (!shifted && step == 0) break;
                 if (was->x == now->x && was->y == now->y) {
                     match = &e;
                     break;
@@ -1012,19 +1052,17 @@ bool BuildFrame(const Frame& frame, Vertex* out, float max_move, Stats* stats) {
         static std::vector<U> relabelled;
         relabelled.clear();
         {
-            constexpr float kSame = 0.5f;   // target px: a place the game gives again is the same float
-            auto same = [](float ax, float ay, float bx, float by) { return std::fabs(ax - bx) <= kSame && std::fabs(ay - by) <= kSame; };
             for (const DrawNote& n : g_notes) {
                 if (n.object == 0) continue;
                 const Entry* own = nullptr;
                 for (const Entry& e : g_entries)
                     if (e.object == n.object) { own = &e; break; }
-                if (!own || same(own->ax, own->ay, n.x, n.y)) continue;
+                if (!own || SameAnchor(*own, n)) continue;
                 bool other_stood_here = false, other_stands_there = false;
                 for (const Entry& e : g_entries)
-                    if (e.object != 0 && e.object != n.object && same(e.ax, e.ay, n.x, n.y)) other_stood_here = true;
+                    if (e.object != 0 && e.object != n.object && SameAnchor(e, n)) other_stood_here = true;
                 for (const DrawNote& m : g_notes)
-                    if (m.object != 0 && m.object != n.object && same(own->ax, own->ay, m.x, m.y)) other_stands_there = true;
+                    if (m.object != 0 && m.object != n.object && SameAnchor(*own, m)) other_stands_there = true;
                 if (!other_stood_here || !other_stands_there) continue;
                 relabelled.push_back(n.object);
                 if (g_debug)

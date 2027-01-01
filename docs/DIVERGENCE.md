@@ -18074,6 +18074,12 @@ designed in rather than bolted on.
   within its four-slot search. The play clock could otherwise displace
   stationary window borders and text for a single intermediate frame.
   The clock still blinks. See [the menu test](vita.md#stationary-menu-pieces).
+  The Vita large-frame matcher also looks up cell sprites by object ID
+  across the whole previous frame. A change in depth order could leave
+  a stone ahead of the ground, and a new animation texture could skip
+  an actor's movement. Both now follow the object's screen position.
+  Exchanged party slots keep their current positions at battle end.
+  See [the sprite test](vita.md#cell-sprites-during-camera-movement).
 - **Rationale:** the owner's ask (2026-11-13): the logic runs at 29.97
   frames a second and the machine has headroom for twice that; show one
   interpolated frame between each two, no more. The game counts frames and

@@ -201,7 +201,8 @@ qemu-arm -cpu cortex-a9 build-vita/stream
 The options test covers geometry, frame scheduling, speed priority, step
 scaling and all 65,536 pixel values in each of six 1555 conversion modes.
 The interpolation test checks reordered map items, walls, upright panels,
-model faces, mixed packet sizes, individual face culling, moving objects,
+model faces, mixed packet sizes, individual face culling, reordered
+sprites, pose changes, reassigned party slots, moving objects,
 a blinking clock, a sliding window, a scene change, a framebuffer grab
 and the time limit. The task test runs
 the Thumb task switch against synthetic records
@@ -249,9 +250,9 @@ after graphics initialization. To include frame timing and late-frame
 messages in the log, create `ux0:data/bof3x/profile.txt` before launch.
 Delete that file before normal play.
 
-The large-frame matcher uses a table of terrain items, a sorted index of
-map and model faces and up to four nearby draws in each direction for
-other objects. It checks a 5.5 ms budget
+The large-frame matcher uses a table of terrain items and sorted indices
+for map and model faces and for cell sprites. It checks up to four nearby
+draws in each direction for untagged draws. It checks a 5.5 ms budget
 every 64 commands. It skips an intermediate frame if a grab occurs
 or more than 10% of the draws have no match. On an earlier 01.03 build,
 the original matcher took 47.85 ms on average for 648 draws in an outdoor
@@ -410,3 +411,36 @@ rule all 13 stayed in place on all 40 frames. At 45 FPS, the same
 comparison caught nine more jumps with the previous rule and none with
 the new one. At 30 FPS the renderer added no frames. The player also
 confirmed the improvement on the device.
+
+### Cell sprites during camera movement
+
+The stones in area 96 use `Sprite_Draw`. Each sprite already has an
+object ID and a screen position. The large-frame matcher used to look
+for that ID only within four draws of its old slot, and only on the same
+texture. Depth sorting can move a stone past a row of terrain. If the
+matcher missed the stone, the extra frame showed it at its destination
+while the ground was still halfway there.
+
+The Vita renderer now indexes the previous frame's cell sprites by
+object ID. It moves the current pose by half the change in the object's
+screen position, even when the sprite changes texture. This also covers
+moving props and actors. A new sprite or a jump past the movement limit
+keeps its current position. If the game reassigns party slots after a
+battle, the matcher checks for another sprite at both exchanged positions
+and leaves the figures in place. The host probe covers these cases and
+two props with the same texture.
+
+On 2027-01-01 a temporary Vita build compared both searches on the same
+frames at the 60 FPS setting, with encounters off. Near the bushes past
+the bridge in area 96, the walk alternated down-left and up-right twice,
+740 ms each way. A visible stone changed draw order by up to 55 slots.
+In 75 moving frame pairs accepted by both searches, the previous search
+missed the stone 28 times, each time outside its four-slot range. The
+object lookup put the stone at the expected midpoint in all 75 pairs.
+This comparison measured the sprite position before rasterization.
+
+The 00.90 release without the diagnostic repeated the four legs at
+60, 45, 30 and 60 FPS. The last seven output samples per run were
+57–60, 44–46, 30 and 58–60 FPS. Game logic stayed at 30 ticks per
+second. The save and settings matched their backups after the test.
+No new crash dump appeared.
