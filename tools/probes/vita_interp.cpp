@@ -154,6 +154,77 @@ static void CellPackets() {
     SetOn(false);
 }
 
+// The play clock adds or removes two dots in front of repeated UI pieces.
+// Each piece still has the same position, including on the blink frame.
+static void MenuBlink() {
+    using namespace render;
+    using namespace render::interp;
+    SetOn(true);
+    constexpr U count = 300;
+    Surface page{};
+    TexVersion tex{&page};
+    std::vector<Vertex> v(count * 6), out(count * 6);
+    std::vector<Command> cmds(count);
+    Frame f{v.data(), 0, count * 6, cmds.data(), 0, count};
+    auto menu = [&](bool dots, int shift, int slide = 0, bool pad = false) {
+        ForgetDraws();
+        f.n_vertices = f.n_commands = 0;
+        auto quad = [&](int x, int y, float u) {
+            auto& cmd = cmds[f.n_commands++];
+            cmd.kind = Cmd::kDraw;
+            cmd.state.texture = &tex;
+            cmd.first = f.n_vertices;
+            cmd.count = 6;
+            for (U j = 0; j < 6; ++j) {
+                auto& p = v[f.n_vertices++];
+                p.x = float(x + (j == 1 || j >= 4 ? 16 : 0));
+                p.y = float(y + (j == 2 || j == 3 || j == 5 ? 16 : 0));
+                p.u = u;
+            }
+        };
+        for (int i = 0; i < 200; ++i) quad(i % 20 * 32, i / 20 * 32, 0);
+        if (dots) {
+            quad(140, 50, 0.125f);
+            quad(140, 58, 0.125f);
+        }
+        for (int i = 0; i < 6; ++i) quad(80 + i * 16 + slide, 64, 0.25f);
+        for (int i = 0; i < 7; ++i) quad(250 + i * 16, 44, 0.5f);
+        quad(320 + shift, 180, 0.75f);
+        if (pad) {
+            quad(450, 180, 1);
+            quad(466, 180, 1);
+        }
+    };
+    menu(false, 0);
+    KeepFrame(f);
+    for (bool dots : {true, false}) {
+        menu(dots, dots ? 8 : 0);
+        Stats stats{};
+        assert(BuildFrame(f, out.data(), 96, &stats));
+        for (U i = 0; i < f.n_vertices; ++i) {
+            // A separate sliding window must still move halfway.
+            if (v[i].u == 0.75f) assert(out[i].x == v[i].x + (dots ? -4 : 4));
+            else assert(out[i].x == v[i].x);
+            assert(out[i].y == v[i].y);
+        }
+        KeepFrame(f);
+    }
+    // A real slide can move by exactly one tile. With the draw list
+    // aligned, a neighbour at the same position must not stop the slide.
+    menu(false, 0, 16);
+    assert(BuildFrame(f, out.data(), 96, nullptr));
+    for (U i = 0; i < f.n_vertices; ++i)
+        if (v[i].u == 0.25f) assert(out[i].x == v[i].x - 8);
+    // Two other draws disappear as the dots appear: unchanged total.
+    menu(false, 0, 0, true);
+    KeepFrame(f);
+    menu(true, 0);
+    assert(BuildFrame(f, out.data(), 96, nullptr));
+    for (U i = 0; i < f.n_vertices; ++i)
+        assert(out[i].x == v[i].x && out[i].y == v[i].y);
+    SetOn(false);
+}
+
 int main() {
     using namespace render;
     using namespace render::interp;
@@ -203,4 +274,5 @@ int main() {
     Models(300, 0, true);
     Models(300, 8, true);
     CellPackets();
+    MenuBlink();
 }

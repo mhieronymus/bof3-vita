@@ -398,6 +398,7 @@ ItemIndex g_items;
 // bounded search for other draws. Never mix the two history formats.
 constexpr U kSmallFrame = 160;
 bool g_fast_history;
+U g_kept_commands;
 // NoteItem and NoteDraw only append in increasing command order.
 struct NoteCursor {
     std::size_t next = 0;
@@ -407,6 +408,7 @@ struct NoteCursor {
     }
 };
 void KeepVita(const Frame& frame) {
+    g_kept_commands = frame.n_commands;
     g_vertices.assign(frame.vertices, frame.vertices + frame.n_vertices);
     g_entries.clear();
     g_built_valid = false;
@@ -435,6 +437,7 @@ bool BuildVita(const Frame& frame, Vertex* out, float max_move, Stats* stats) {
     g_items.build();
     Stats s{};
     NoteCursor notes;
+    bool shifted = frame.n_commands != g_kept_commands;
     const float cap = max_move * max_move;
     std::memcpy(out, frame.vertices, frame.n_vertices * sizeof(Vertex));
     for (U i = 0; i < frame.n_commands; ++i) {
@@ -453,7 +456,10 @@ bool BuildVita(const Frame& frame, Vertex* out, float max_move, Stats* stats) {
         if (item) {
             match = g_items.find(item);
         } else {
-            // Same ordinal first, then up to four slots either side.
+            // Same ordinal first, then up to four slots either side. Once
+            // a clock or cursor changes the list, prefer a stationary
+            // border piece or glyph over an identical neighbour. Keep
+            // ordinal matches for an aligned slide, even by a whole tile.
             for (int step = 0; step <= 8; ++step) {
                 const int j = index + ((step & 1) ? -(step+1)/2 : step/2);
                 if (j < 0 || static_cast<U>(j) >= g_entries.size()) continue;
@@ -461,10 +467,15 @@ bool BuildVita(const Frame& frame, Vertex* out, float max_move, Stats* stats) {
                 if (e.used || e.item || e.object != object || e.count != c.count || e.surface != surface) continue;
                 const auto* was = g_vertices.data() + e.first;
                 if (!object && (was->u != now->u || was->v != now->v || (!surface && was->diffuse != now->diffuse))) continue;
-                match = &e;
-                break;
+                if (!match) match = &e;
+                if (object || (!shifted && step == 0)) break;
+                if (was->x == now->x && was->y == now->y) {
+                    match = &e;
+                    break;
+                }
             }
         }
+        if (!shifted && (index >= static_cast<int>(g_entries.size()) || match != &g_entries[index])) shifted = true;
         if (!match || match->used || match->count != c.count) {
             ++s.unmatched;
             continue;

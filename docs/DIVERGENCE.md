@@ -18069,6 +18069,11 @@ designed in rather than bolted on.
   ahead of the ground or move it toward another face. The original frames
   and draw order stay unchanged.
   See [the Vita test](vita.md#field-models-in-motion).
+  When a blink changes the draw list on Vita, the large-frame matcher
+  now prefers a piece at its previous position over an identical neighbour
+  within its four-slot search. The play clock could otherwise displace
+  stationary window borders and text for a single intermediate frame.
+  The clock still blinks. See [the menu test](vita.md#stationary-menu-pieces).
 - **Rationale:** the owner's ask (2026-11-13): the logic runs at 29.97
   frames a second and the machine has headroom for twice that; show one
   interpolated frame between each two, no more. The game counts frames and

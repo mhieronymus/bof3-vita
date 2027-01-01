@@ -202,7 +202,8 @@ The options test covers geometry, frame scheduling, speed priority, step
 scaling and all 65,536 pixel values in each of six 1555 conversion modes.
 The interpolation test checks reordered map items, walls, upright panels,
 model faces, mixed packet sizes, individual face culling, moving objects,
-a scene change, a framebuffer grab and the time limit. The task test runs
+a blinking clock, a sliding window, a scene change, a framebuffer grab
+and the time limit. The task test runs
 the Thumb task switch against synthetic records
 and checks sleep, restart, exit, registers, stack data and pointer offsets.
 The draw test checks palette invalidation, blend states and a triangle strip's vertex pointer,
@@ -381,3 +382,31 @@ that included movement in the first pass averaged 2.44 and 2.55 ms
 for matching. The world map also had stretches at 30 FPS output with
 60 selected. The save and settings matched the backups from the start
 of the fence test, with encounters off. No new crash dump appeared.
+
+### Stationary menu pieces
+
+On the German field menu, with the cursor on **Objekte**, the bottom
+edge of **Zeit** and the label could jump for one intermediate frame.
+`Menu_DrawPlayTime` draws two dots for half of each second. When the
+dots return, two more draws precede the repeated pieces of the border.
+The Vita matcher used the first similar draw within four slots, starting
+at the same position in the list. This could pair one piece with its
+neighbour even when both were stationary.
+
+When the command count changes or earlier draws no longer line up,
+the matcher now looks for the same position within that search. It
+keeps the first candidate if none is stationary. For an aligned list
+the original order still wins, so a window can slide by a full tile.
+The host test adds and removes both dots, checks the stationary pieces
+and checks the midpoint of two different slides.
+
+On 2027-01-01 a diagnostic build compared the two rules on the same
+Vita frames at 60 FPS, in Vita view at 2×. With the cursor on **Objekte**,
+40 consecutive returns of the dots changed the draw count from 384 to
+386. Each time, the previous rule moved 12 border pieces and one glyph
+for one intermediate frame. The lower edge moved 16 pixels to the right
+and the glyph at (456, 72) moved 24 pixels to the right. With the new
+rule all 13 stayed in place on all 40 frames. At 45 FPS, the same
+comparison caught nine more jumps with the previous rule and none with
+the new one. At 30 FPS the renderer added no frames. The player also
+confirmed the improvement on the device.
