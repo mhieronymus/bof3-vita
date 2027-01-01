@@ -46,6 +46,9 @@
 #include "hook/log.h"
 #include "hook/task_yield.h"   // unit Y2c: Party_ExtraFrame's frame
 #include "os/os.h"
+#ifdef BOF3X_VITA
+#include "render/interp_ident.h"
+#endif
 
 namespace {
 
@@ -516,6 +519,11 @@ extern "C" unsigned __cdecl Sprite_AddDrawRecords(std::uint32_t* record) {
     const std::uint32_t limit = (static_cast<std::uint32_t>(Gfx_BufferIndex) << 16) + ::bof3::Img(kPoolLimit);
     if (limit < Low32(start) + bytes) return 0;
 
+#ifdef BOF3X_VITA
+    // Keep the original quad order before Sprite_DrawPass sorts by depth.
+    const unsigned char* const owner = Sprite_Current;
+    render::interp::TagModel(Low32(start), count, Low32(owner), Low32(quad), kQuadBytes);
+#endif
     const unsigned semi_trans = (mode >> 6) & 1;
     unsigned char* prim = start;
     auto* rec = reinterpret_cast<unsigned char*>(record);

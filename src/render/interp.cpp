@@ -50,7 +50,7 @@ struct Entry {
     float ax, ay;
     // The map draw item this draw is, from 1; 0 when it is none
     // (interp_ident.h, NoteItem).
-    U item;
+    ItemId item;
 };
 
 // The kept frame.
@@ -74,10 +74,17 @@ struct PrimTag {
     U prim, object;
 };
 std::vector<PrimTag> g_prim_tags;
+#ifdef BOF3X_VITA
+struct PacketRange {
+    U first, end, owner, source, stride;
+};
+std::vector<PacketRange> g_packets;
+bool g_sort_packets;
+#endif
 struct DrawNote {
     U index, object;   // object 0: a map draw item, `item`
     float x, y;
-    U item;
+    ItemId item;
 };
 std::vector<DrawNote> g_notes;
 
@@ -213,6 +220,10 @@ void Drop() {
     g_built.clear();
     g_built_valid = false;
     g_prim_tags.clear();
+#ifdef BOF3X_VITA
+    g_packets.clear();
+    g_sort_packets = false;
+#endif
     g_notes.clear();
 }
 
@@ -273,6 +284,10 @@ void TagPrim(std::uint32_t prim, std::uint32_t object) {
 }
 
 void ForgetPrims(std::uint32_t lo, std::uint32_t hi) {
+#ifdef BOF3X_VITA
+    // Both packet pools can be live. A record's packets never cross pools.
+    std::erase_if(g_packets, [=](const PacketRange& r) { return r.first >= lo && r.first < hi; });
+#endif
     if (g_prim_tags.empty()) return;
     g_prim_tags.erase(std::remove_if(g_prim_tags.begin(), g_prim_tags.end(), [=](const PrimTag& t) { return t.prim >= lo && t.prim < hi; }),
                       g_prim_tags.end());
@@ -290,7 +305,44 @@ void NoteDraw(std::uint32_t index, std::uint32_t object, float x, float y) {
     Note(g_notes, {index, object, x, y, 0});
 }
 
-void NoteItem(std::uint32_t index, std::uint32_t item) {
+#ifdef BOF3X_VITA
+static void TagRange(PacketRange r) {
+    if (r.end <= r.first || !r.owner || !IdentOn()) return;
+    // The allocator advances monotonically except when it changes pools.
+    if (!g_packets.empty() && r.first < g_packets.back().end) g_sort_packets = true;
+    Note(g_packets, r);
+}
+
+void TagModel(U first, U count, U owner, U source, U stride) {
+    TagRange({first, first + count * 0x48u, owner, source, stride});
+}
+
+void TagCell(U first, U end, U record, U kind) {
+    // A packet pool is 64 KiB. Include the kind in case a map patch
+    // replaces the handler at the same record address.
+    TagRange({first, end, record, kind << 16, 0});
+}
+
+ItemId FieldItem(U prim) {
+    if (g_sort_packets) {
+        std::sort(g_packets.begin(), g_packets.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+        g_sort_packets = false;
+    }
+    auto it = std::upper_bound(g_packets.begin(), g_packets.end(), prim,
+                               [](U p, const PacketRange& r) { return p < r.first; });
+    if (it == g_packets.begin() || prim >= (--it)->end) return 0;
+    U offset = prim - it->first;
+    if (it->stride) {
+        // Model packets are FT4s, one per source quad. Map packets can
+        // have different sizes, so their byte offsets already name them.
+        if (offset % 0x48u) return 0;
+        offset = offset / 0x48u * it->stride;
+    }
+    return (ItemId{it->owner} << 32) | (it->source + offset);
+}
+#endif
+
+void NoteItem(std::uint32_t index, ItemId item) {
     if (!IdentOn() || item == 0) return;
     if (!g_notes.empty() && g_notes.back().index >= index) return;   // not in order: not this frame's
     Note(g_notes, {index, 0, 0, 0, item});
@@ -299,6 +351,47 @@ void NoteItem(std::uint32_t index, std::uint32_t item) {
 void ForgetDraws() { g_notes.clear(); }
 
 namespace {
+// Ground items are dense pool indices. Model identities are sparse; sort
+// just their entry indices so the size of the table stays bounded by draws.
+struct ItemIndex {
+    std::vector<int> ground;
+#ifdef BOF3X_VITA
+    std::vector<U> models;
+#endif
+    void build() {
+        ground.assign(ground.size(), -1);
+#ifdef BOF3X_VITA
+        models.clear();
+#endif
+        for (U j = 0; j < g_entries.size(); ++j) {
+            const auto item = g_entries[j].item;
+            if (!item) continue;
+#ifdef BOF3X_VITA
+            if (item >> 32) {
+                models.push_back(j);
+                continue;
+            }
+#endif
+            if (ground.size() <= item) ground.resize(item + 1, -1);
+            ground[item] = static_cast<int>(j);
+        }
+#ifdef BOF3X_VITA
+        std::sort(models.begin(), models.end(), [](U a, U b) { return g_entries[a].item < g_entries[b].item; });
+#endif
+    }
+    Entry* find(ItemId item) const {
+#ifdef BOF3X_VITA
+        if (item >> 32) {
+            auto at = std::lower_bound(models.begin(), models.end(), item,
+                                       [](U i, ItemId key) { return g_entries[i].item < key; });
+            return at != models.end() && g_entries[*at].item == item ? &g_entries[*at] : nullptr;
+        }
+#endif
+        return item < ground.size() && ground[item] >= 0 ? &g_entries[ground[item]] : nullptr;
+    }
+};
+ItemIndex g_items;
+
 #ifdef BOF3X_VITA
 // The general matcher's order and motion searches can take over 100 ms
 // on Cortex-A9. Large frames use the game's stable item numbers and a
@@ -338,15 +431,8 @@ void KeepVita(const Frame& frame) {
 
 bool BuildVita(const Frame& frame, Vertex* out, float max_move, Stats* stats) {
     const auto start = bof3::os::Counter();
-    static std::vector<int> items;
-    items.assign(items.size(), -1);
-    for (U j = 0; j < g_entries.size(); ++j) {
-        auto& e = g_entries[j];
-        e.used = false;
-        if (!e.item) continue;
-        if (items.size() <= e.item) items.resize(e.item + 1, -1);
-        items[e.item] = static_cast<int>(j);
-    }
+    for (auto& e : g_entries) e.used = false;
+    g_items.build();
     Stats s{};
     NoteCursor notes;
     const float cap = max_move * max_move;
@@ -358,13 +444,14 @@ bool BuildVita(const Frame& frame, Vertex* out, float max_move, Stats* stats) {
         if (c.kind == Cmd::kGrab) return false;
         if (!IsDraw(c)) continue;
         const auto* note = notes.take(i);
-        const U item = note ? note->item : 0, object = note ? note->object : 0;
+        const ItemId item = note ? note->item : 0;
+        const U object = note ? note->object : 0;
         const auto* now = frame.vertices + c.first;
         const auto* surface = SurfaceOf(c);
         const int index = static_cast<int>(s.draws++);
         Entry* match = nullptr;
         if (item) {
-            if (item < items.size() && items[item] >= 0) match = &g_entries[items[item]];
+            match = g_items.find(item);
         } else {
             // Same ordinal first, then up to four slots either side.
             for (int step = 0; step <= 8; ++step) {
@@ -877,21 +964,16 @@ bool BuildFrame(const Frame& frame, Vertex* out, float max_move, Stats* stats) {
     // A kept item is no other draw's candidate: a quad that came into the
     // view has no pair, and goes by the corners it shares (rule 6).
     if (ItemRuleOn()) {
-        static std::vector<int> kept_of;   // item -> kept entry, -1 none
-        kept_of.assign(kept_of.size(), -1);
-        for (std::size_t k = 0; k < g_entries.size(); ++k) {
-            const U item = g_entries[k].item;
-            if (item == 0) continue;
-            if (item >= kept_of.size()) kept_of.resize(item + 1, -1);
-            kept_of[item] = static_cast<int>(k);
-        }
+        g_items.build();
         for (U i = 0; i < frame.n_commands; ++i) {
             const Command& c = frame.commands[i];
             const DrawNote* note = IsDraw(c) ? NoteOf(i) : nullptr;
-            if (!note || note->item == 0 || note->item >= kept_of.size() || kept_of[note->item] < 0) continue;
-            Entry& e = g_entries[kept_of[note->item]];
+            if (!note || !note->item) continue;
+            Entry* kept = g_items.find(note->item);
+            if (!kept) continue;
+            Entry& e = *kept;
             if (e.used || e.count != c.count) continue;
-            if (g_debug) bof3::Log("interp-dbg  ITEM cmd %u item %u", i, note->item);
+            if (g_debug) bof3::Log("interp-dbg  ITEM cmd %u item %llu", i, static_cast<unsigned long long>(note->item));
             if (!Pair(i, e, true)) continue;
             done[i] = 2;
             by_item[i] = true;

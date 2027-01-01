@@ -1,6 +1,6 @@
 # PlayStation Vita
 
-**Status:** IN PROGRESS (2026-12-31). Experimental native ARMv7 build,
+**Status:** IN PROGRESS (2027-01-01). Experimental native ARMv7 build,
 title ID `BOF3XVITA`. **v0.9** (`00.90` on Vita) means the tested cases
 run at 30 FPS and a full playthrough is pending. Earlier test builds used
 01.xx numbers. The German PlayStation edition reached the title
@@ -200,8 +200,9 @@ qemu-arm -cpu cortex-a9 build-vita/stream
 
 The options test covers geometry, frame scheduling, speed priority, step
 scaling and all 65,536 pixel values in each of six 1555 conversion modes.
-The interpolation test checks reordered map items, moving objects, a
-scene change, a framebuffer grab and the time limit. The task test runs
+The interpolation test checks reordered map items, walls, upright panels,
+model faces, mixed packet sizes, individual face culling, moving objects,
+a scene change, a framebuffer grab and the time limit. The task test runs
 the Thumb task switch against synthetic records
 and checks sleep, restart, exit, registers, stack data and pointer offsets.
 The draw test checks palette invalidation, blend states and a triangle strip's vertex pointer,
@@ -247,8 +248,9 @@ after graphics initialization. To include frame timing and late-frame
 messages in the log, create `ux0:data/bof3x/profile.txt` before launch.
 Delete that file before normal play.
 
-The large-frame matcher uses a table of map items and up to four nearby
-draws in each direction for other objects. It checks a 5.5 ms budget
+The large-frame matcher uses a table of terrain items, a sorted index of
+map and model faces and up to four nearby draws in each direction for
+other objects. It checks a 5.5 ms budget
 every 64 commands. It skips an intermediate frame if a grab occurs
 or more than 10% of the draws have no match. On an earlier 01.03 build,
 the original matcher took 47.85 ms on average for 648 draws in an outdoor
@@ -310,3 +312,72 @@ audio and returned to 400% afterward. In both runs the party woke up,
 Ryu responded to movement and the game returned to 30 FPS with 60 FPS
 output at normal speed. No new dump appeared. The save and settings
 matched the pre-test copies byte for byte.
+
+### Field models in motion
+
+`RunCell` tracks the packets that each map record emits, independent
+of their order in the draw list. Each polygon uses the record address, handler
+kind and byte offset in that sequence. This works for mixed packet
+sizes and for draw modes between shaded polygons. Changes to other
+records cannot shift a fence panel or overlay to a different match.
+Two handlers, `MapCell_DrawQuads` and `MapCell_DrawTexQuads`, can cull
+individual faces. They tag each visible quad by its own source subrecord
+so removing a neighbour cannot change a surviving face's identity.
+
+The game also draws some trees as models (see the [area 9 tree](ultrawide-culls-fix.md#8-the-bands-models-2026-11-15-after-the-round)).
+`Sprite_AddDrawRecords` emits one textured quad per face. `Sprite_DrawPass`
+sorts the records by depth. As the camera moves, two similar faces can
+swap places in that list. Matching by texture and list position can then
+put a face in the wrong place for one extra frame.
+
+On Vita, each model face now uses the object and source quad addresses as its
+identity. The tag follows the packet through the sort. `Gfx_BeginFrame`
+clears the tags for the packet pool it reuses. The other pool stays live.
+Both interpolation paths use the identity. The game still draws the
+original frames in the same order.
+
+The host probe reverses the order of 12 faces from two models that share
+the same quad data. Without the tags, the large-frame matcher reported
+300 matches out of 300, but a corner moving from x=66 to x=72 went to
+x=36 in the extra frame. With the tags it went to x=69. All corners
+passed in both the 32-draw and 300-draw cases. The probe also swaps two
+six-panel uprights and checks their shared edges during a turn.
+
+On 2027-01-01, a temporary diagnostic build ran the two matching rules
+on the same frame pairs on Vita. The walk followed the path near the
+bridge in area 96, with the Vita view, 2x resolution, Reduce wobble and
+anti-aliasing. It alternated down-left and up-right twice, 710 ms per
+leg. The 30 FPS run added no frames. At 60 FPS, in the 60 moving
+midpoints accepted by both rules, the new rule paired 3,864 of 3,868
+tagged scenery draws. Of those 3,864, the old rule missed 661 and
+paired 13 with a different face. This affected 42 of the 60 midpoints.
+One corner went to x=564.3 instead of x=546.1. The counts include
+off-screen geometry. They measure draw positions, not visible flickers.
+
+The first v0.9 tree fix without the diagnostic repeated the walk at 30 and 60 FPS.
+The game ran at 30 FPS. The output log showed 30 FPS in the first run
+and 58–60 FPS in the repeat at 60. Matching averaged 2.39 ms in each
+of the two 150-frame samples around that repeat. Random encounters were
+off for the comparison and restored to 25% afterward. The save and
+settings matched the backups byte for byte. No new crash dump appeared.
+
+The fence beside the bridge still flickered with that first fix. A second
+trace placed `MapCell_DrawWalls` panels (kind `0x42`) along the fence.
+The first fix covered individual static quads, upright panels and models
+but left walls to the search by draw order. A second diagnostic compared
+that search with record matching for the remaining map geometry. Near
+the fence this group comprised 11 wall panels, two diagonal walls and
+one animated quad. With encounters off, the same four 710 ms legs gave
+66 moving midpoints accepted by both rules. Record matching paired all
+924 draws. The previous rule missed 176 and paired 38 with the wrong
+face. These totals include off-screen draws. Neither diagnostic is in
+the VPK.
+
+The 00.90 release with record matching ran through camp and the world
+map to the bridge. At the fence, four passes with the same inputs gave
+56–60, 44–45, 30 and 58–60 FPS at settings of 60, 45, 30 and 60.
+The game ran at 30 FPS during those passes. The two 150-frame samples
+that included movement in the first pass averaged 2.44 and 2.55 ms
+for matching. The world map also had stretches at 30 FPS output with
+60 selected. The save and settings matched the backups from the start
+of the fence test, with encounters off. No new crash dump appeared.

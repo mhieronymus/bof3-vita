@@ -18062,6 +18062,13 @@ designed in rather than bolted on.
   frame-interpolation.md section 6, item 10: at 3 radians the lines changed
   places on every picture). On a whole frame the roll is the preset's
   arithmetic.
+  On Vita (2027-01-01), 45 and 60 FPS output also match map geometry
+  by its record and packet offset, individually culled faces by their
+  subrecord, and model faces by object and source quad. A change in draw
+  order could otherwise leave a fence panel or part of a tree half a step
+  ahead of the ground or move it toward another face. The original frames
+  and draw order stay unchanged.
+  See [the Vita test](vita.md#field-models-in-motion).
 - **Rationale:** the owner's ask (2026-11-13): the logic runs at 29.97
   frames a second and the machine has headroom for twice that; show one
   interpolated frame between each two, no more. The game counts frames and

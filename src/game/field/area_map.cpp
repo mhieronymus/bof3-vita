@@ -66,6 +66,9 @@
 #include "hook/log.h"
 #include "hook/snapshot.h"
 #include "input/sigma.h"
+#ifdef BOF3X_VITA
+#include "render/interp_ident.h"
+#endif
 
 namespace {
 
@@ -171,7 +174,18 @@ void RunCell(unsigned word, int layer, unsigned row, unsigned column, bool band,
         std::memcpy(&dword, record, 4);
         if (draw_order::g_on)
             draw_order::Set(draw_order::kCell, static_cast<unsigned>(layer), row, column, dword >> 24, b1 << 8 | b0);
+#ifdef BOF3X_VITA
+        const auto first = Low32(Gfx_PacketNext.Native());
+#endif
         CodeFn(Handler, MapCell_Handlers[dword >> 24])(record, b1, b0);
+#ifdef BOF3X_VITA
+        // The map record owns the entire packet sequence, including draw
+        // modes between polygons. DrawQuads and DrawTexQuads can cull
+        // individual faces and tag their source subrecords at emission.
+        const unsigned kind = dword >> 24;
+        if (kind != 0 && kind != 0x28)
+            render::interp::TagCell(first, Low32(Gfx_PacketNext.Native()), Low32(record), kind);
+#endif
         record += record[2] * 4u;
     }
     if (layering::g_in_run) layering::RunEnd();
@@ -485,6 +499,9 @@ static void DrawQuads(const unsigned char* record, unsigned b1, unsigned b0) {
             else slot = texture & 0x40000000u ? 6u : Draw_OtSlot;
             if (draw_order::g_on) draw_order::g_ctx.texture = texture;   // BOF3X_DRAWORDER, diagnostic only
             Gfx_CommitPrim(slot, kPrimBytes);
+#ifdef BOF3X_VITA
+            render::interp::TagCell(Low32(prim), Low32(Gfx_PacketNext.Native()), Low32(sub), 0);
+#endif
             Gte_StoreScreenXY3(reinterpret_cast<std::uint32_t*>(prim + 0x18), reinterpret_cast<std::uint32_t*>(prim + 0x28),
                                reinterpret_cast<std::uint32_t*>(prim + 0x38));
             Gte_PrimDepths4_10(prim);

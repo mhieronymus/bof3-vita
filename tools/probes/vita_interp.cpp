@@ -1,11 +1,157 @@
 // Host probe for the Vita-only matcher, with a controllable clock.
 #include "render/interp.cpp"
 #include <cassert>
+#include <cstdlib>
 
 static std::uint64_t clockStep;
 std::uint64_t bof3::os::Counter() {
     static std::uint64_t time;
     return time += clockStep;
+}
+std::uint64_t bof3::os::CounterFrequency() { return 1000000; }
+std::uint32_t bof3::os::GetEnv(const char*, char*, std::uint32_t) { return 0; }
+void bof3::memory_refused::Say(const char*) { std::abort(); }
+void bof3::Log(const char*, ...) { std::abort(); }
+
+// Two instances of the same model use identical texture coordinates. Their
+// depth order reverses, and the next frame uses the other packet pool.
+static void Models(unsigned draws, float turn, bool upright = false) {
+    using namespace render;
+    using namespace render::interp;
+    SetOn(true);
+    constexpr U faces = 6, pool = 0x10000, quads = 0x800000;
+    Surface page{};
+    page.width = page.height = 256;
+    TexVersion tex{&page};
+    std::vector<Vertex> v(draws * 6), out(v.size());
+    std::vector<Command> cmds(draws);
+    Frame f{v.data(), draws * 6, draws * 6, cmds.data(), draws, draws};
+    auto record = [&](bool next) {
+        ForgetDraws();
+        const U base = next ? 2 * pool : pool;
+        ForgetPrims(base, base + pool);
+        for (U tree = 0; tree < 2; ++tree) {
+            const U packet = base + tree * faces * 0x48;
+            if (upright) TagCell(packet, packet + faces * 0x48, 0x400000 + tree, 1);
+            else TagModel(packet, faces, 0x400000 + tree, quads, 0x28);
+            assert(FieldItem(packet + 0x48) - FieldItem(packet) == (upright ? 0x48 : 0x28));
+        }
+        for (U i = 0; i < draws; ++i) {
+            auto& cmd = cmds[i];
+            cmd.kind = Cmd::kDraw;
+            cmd.first = i * 6;
+            cmd.count = 6;
+            cmd.state.texture = &tex;
+            U face = i;
+            if (next && i < faces * 2)
+                face = upright ? (i + faces) % (2 * faces) : faces * 2 - 1 - i;
+            if (i < faces * 2) NoteItem(i, FieldItem(base + face * 0x48));
+            else NoteItem(i, i + 1);
+            for (U k = 0; k < 6; ++k) {
+                auto& p = v[cmd.first + k];
+                p.u = k == 1 || k == 3 || k == 5;
+                p.v = k == 2 || k == 4 || k == 5;
+                p.x = face * 6 + 12 * p.u + (next ? 6 : 0);
+                // Every panel in one MapCell_DrawUprights record shares
+                // the same top and base on its inner edge.
+                if (upright && i < faces * 2 && !p.u)
+                    p.x = (face / faces) * 36 + (next ? 6 : 0);
+                p.y = 20 * p.v + (next ? turn * p.u : 0);
+                p.rhw = next ? 0.25f : 0.5f;
+            }
+        }
+    };
+    record(false);
+    assert(!FieldItem(pool + 2 * faces * 0x48));
+    if (!upright) assert(!FieldItem(pool + 1));
+    KeepFrame(f);
+    record(true);
+    assert(FieldItem(pool) == FieldItem(2 * pool));
+    assert(FieldItem(pool) != FieldItem(pool + faces * 0x48));
+    ForgetPrims(pool, 2 * pool);
+    assert(!FieldItem(pool) && FieldItem(2 * pool));
+    Stats stats{};
+    assert(BuildFrame(f, out.data(), 96, &stats));
+    assert(stats.by_item == draws && !stats.unmatched);
+    for (U i = 0; i < v.size(); ++i) {
+        assert(out[i].x == v[i].x - 3);
+        assert(out[i].y == v[i].y - turn * 0.5f * v[i].u);
+        assert(out[i].rhw == 0.375f);
+    }
+    if (draws > kSmallFrame) {
+        // Simulate a changed model in the same object slot.
+        g_notes[0].item += 0x1000;
+        assert(BuildFrame(f, out.data(), 96, &stats));
+        assert(stats.unmatched == 1 && out[0].x == v[0].x);
+    }
+    SetOn(false);
+    TagCell(2 * pool, 2 * pool + 0x48, 0x400000, 1);
+    assert(!FieldItem(2 * pool));
+}
+
+// RunCell can emit a mixture of draw modes, flat, shaded and textured
+// polygons. The record's byte offsets survive changes to every other
+// record's location, including the wrap from the higher packet pool.
+static void CellPackets() {
+    using namespace render;
+    using namespace render::interp;
+    SetOn(true);
+    constexpr U pool = 0x10000, high = 2 * pool, record = 0x900000;
+    constexpr U count = 300;
+    std::vector<Vertex> v(count * 6), out(v.size());
+    std::vector<Command> cmds(count);
+    Frame f{v.data(), count * 6, count * 6, cmds.data(), count, count};
+    auto recordFrame = [&](bool next) {
+        ForgetDraws();
+        const U base = next ? pool : high;
+        ForgetPrims(base, base + pool);
+        // Move two adjacent wall panels past a run of identical panels.
+        // Like the bridge fence, each has its own record of kind 0x42.
+        // The second packet of a shaded record follows a draw mode.
+        const U first = next ? 0x48 : 0, second = 0x48 - first;
+        TagCell(base, base + 0x48, next ? record + 64 : record, 0x42);
+        TagCell(base + 0x48, base + 0x90, next ? record : record + 64, 0x42);
+        TagCell(base + 0x90, base + 0xe0, record + 4, 0x21);
+        TagCell(base + 0xe0, base + 0x118, record + 8, 0x11);
+        // Two individually culled quads. The first is absent on pass two.
+        if (!next) TagCell(base + 0x118, base + 0x160, record + 12, 0x28);
+        const U survivor = next ? 0x118 : 0x160;
+        TagCell(base + survivor, base + survivor + 0x48, record + 32, 0x28);
+        const U offsets[] = {first, second, 0x9c, 0xe0, survivor};
+        for (U i = 0; i < count; ++i) {
+            const U face = next ? (i + 15) % count : i;
+            auto& cmd = cmds[i];
+            cmd.kind = Cmd::kDraw;
+            cmd.first = i * 6;
+            cmd.count = 6;
+            NoteItem(i, face < 5 ? FieldItem(base + offsets[face]) : face + 1);
+            for (U k = 0; k < 6; ++k) {
+                auto& p = v[cmd.first + k];
+                p.x = float(face * 2 + k + (next ? 8 : 0));
+                p.y = float(k + (next ? 4 : 0));
+                p.u = face == 4 && next ? 0.25f : 0.f;
+            }
+        }
+    };
+    recordFrame(false);
+    KeepFrame(f);
+    recordFrame(true);
+    assert(FieldItem(high + 0x160) == FieldItem(pool + 0x118));
+    assert(FieldItem(high + 0x118) != FieldItem(pool + 0x118));
+    assert(!FieldItem(pool + 0x160));
+    Stats stats{};
+    assert(BuildFrame(f, out.data(), 96, &stats));
+    assert(stats.by_item == count && stats.unmatched == 0);
+    for (U i = 0; i < v.size(); ++i) {
+        assert(out[i].x == v[i].x - 4 && out[i].y == v[i].y - 2);
+        assert(out[i].u == v[i].u);
+    }
+    ForgetPrims(high, high + pool);
+    TagCell(high, high + 0x48, record, 0x40);
+    assert(FieldItem(high) != FieldItem(pool + 0x48));
+    TagCell(high + 0x48, high + 0x48, record + 20, 4);
+    assert(!FieldItem(high + 0x48));
+    SetOn(false);
 }
 
 int main() {
@@ -50,4 +196,11 @@ int main() {
     cmd[9].kind = Cmd::kDraw;
     for (auto& vertex : v) vertex.x += 500;
     assert(!BuildVita(f,out,96,&stats));
+    Models(32, 8);
+    Models(300, 0);
+    Models(300, 8);
+    Models(32, 8, true);
+    Models(300, 0, true);
+    Models(300, 8, true);
+    CellPackets();
 }

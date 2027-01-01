@@ -33,6 +33,18 @@ void ForgetPrims(std::uint32_t lo, std::uint32_t hi);
 // The object named for `prim`, 0 for none.
 std::uint32_t ObjectOf(std::uint32_t prim);
 
+#ifdef BOF3X_VITA
+// The low word alone names a ground item. Field models and map records
+// use the owner in the high word and a source address or packet offset below.
+using ItemId = std::uint64_t;
+void TagModel(std::uint32_t first, std::uint32_t count, std::uint32_t owner,
+              std::uint32_t source, std::uint32_t stride);
+void TagCell(std::uint32_t first, std::uint32_t end, std::uint32_t record, std::uint32_t kind);
+ItemId FieldItem(std::uint32_t prim);
+#else
+using ItemId = std::uint32_t;
+#endif
+
 // The cell sprite handler's: command `index` of the frame being recorded draws
 // `object`, which stands at (x, y) in the vertices' own units.
 void NoteDraw(std::uint32_t index, std::uint32_t object, float x, float y);
@@ -40,7 +52,7 @@ void NoteDraw(std::uint32_t index, std::uint32_t object, float x, float y);
 // draws map draw item `item` (its number in the draw pool, from 1): a view
 // cell's quad or side triangle, the same piece of the ground for as long as
 // the cell is in the view (section 3, rule 0; section 6, item 22).
-void NoteItem(std::uint32_t index, std::uint32_t item);
+void NoteItem(std::uint32_t index, ItemId item);
 // The shim's ResetFrame: the frame's notes are dropped.
 void ForgetDraws();
 // How many commands the frame being recorded holds (render_shim.cpp).

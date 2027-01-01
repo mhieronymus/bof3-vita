@@ -2367,10 +2367,13 @@ void D3d_SetShadeMode(unsigned mode) {
 // ground the draw is, where a field's ground is hundreds of quads of one
 // look. Nothing unless BOF3X_INTERP; no game memory is written.
 template <class Draw> std::int32_t DrawMapItem(const unsigned char* prim, const Draw& draw) {
-    std::uint32_t item = 0;
+    render::interp::ItemId item = 0;
     if (render::interp::IdentOn()) {
         const unsigned char* const items = draw_pool::Items();
         if (prim >= items && prim < items + draw_pool::Count() * 0x90u) item = static_cast<std::uint32_t>(prim - items) / 0x90u + 1;
+#ifdef BOF3X_VITA
+        else item = render::interp::FieldItem(Low32(prim));
+#endif
     }
     const std::uint32_t before = item != 0 ? render::interp::CommandsRecorded() : 0;
     const std::int32_t drawn = draw();
@@ -2741,7 +2744,11 @@ extern "C" std::int32_t __cdecl D3d_DrawPolyF4(const unsigned char* prim) {
     field_misc::g.ret_only(0);
     field_misc::g.set_blend(prim[7], DrawModeFieldMisc());
     field_misc::g.set_shade(1);   // flat
+#ifdef BOF3X_VITA
+    return DrawMapItem(prim, [] { return DrawVerticesFieldMisc(5, 4); });
+#else
     return DrawVerticesFieldMisc(5, 4);   // TRIANGLESTRIP
+#endif
 }
 
 // 0x5A0C40, code 0x2C (Gpu_SetPolyFT4): a textured flat quad. Four corners of
@@ -2828,7 +2835,11 @@ extern "C" std::int32_t __cdecl D3d_DrawPolyG4(const unsigned char* prim) {
     field_misc::g.ret_only(0);
     field_misc::g.set_blend(prim[7], DrawModeFieldMisc());
     field_misc::g.set_shade(2);   // Gouraud
+#ifdef BOF3X_VITA
+    return DrawMapItem(prim, [] { return DrawVerticesFieldMisc(5, 4); });
+#else
     return DrawVerticesFieldMisc(5, 4);
+#endif
 }
 
 // 0x5A14C0, code 0x3C (Gpu_SetPolyGT4): a textured Gouraud quad. Four corners

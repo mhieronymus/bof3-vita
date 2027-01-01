@@ -25,6 +25,9 @@
 #include "hook/code_bytes.h"
 #include "hook/detour.h"
 #include "hook/log.h"
+#ifdef BOF3X_VITA
+#include "render/interp_ident.h"
+#endif
 
 namespace {
 
@@ -467,6 +470,9 @@ extern "C" void __cdecl MapCell_DrawTexQuads(const unsigned char* record, unsign
         if (texture & 0x4000) slot = texture & 0x40000000 ? 7 : 4;
         else slot = texture & 0x40000000 ? 6 : Draw_OtSlot;
         BH_CALL(Gfx_CommitPrim)(slot, 0x48);
+#ifdef BOF3X_VITA
+        render::interp::TagCell(Low32(prim), Low32(Gfx_PacketNext.Native()), Low32(p - 0x10), 0x28);
+#endif
         BH_CALL(Gte_StoreScreenXY3)(reinterpret_cast<std::uint32_t*>(prim + 0x18), reinterpret_cast<std::uint32_t*>(prim + 0x28),
                                     reinterpret_cast<std::uint32_t*>(prim + 0x38));
         BH_CALL(Gte_PrimDepths4_10)(prim);
