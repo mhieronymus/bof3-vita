@@ -32,7 +32,7 @@
 #include "game/scenario_harness.h"
 #include "game/solo/solo_battle.h"
 #include "game/sound_rest.h"
-#include "game/widescreen.h"
+#include "game/screen_fill.h"
 #include "game/window_task.h"
 #include "hook/behaviour.h"
 #include "hook/code_bytes.h"
@@ -675,9 +675,10 @@ extern "C" unsigned char __cdecl Transition_DrawTile(short* level, int step, uns
     // DIV-0041: under a wide picture the fade covers it whole, (-53, 0) 426 x 240.
     const float wide = static_cast<float>(Widescreen_Live());
     mode_flow::SetLong(tile + 8, std::bit_cast<std::uint32_t>(0.0f - wide));   // x; 0.0f - wide, not -wide, which is -0.0f when wide is 0
-    mode_flow::SetLong(tile + 0xC, std::bit_cast<std::uint32_t>(0.0f - Widescreen_Rows(wide)));
+    const int rows = Widescreen_Rows(wide);
+    mode_flow::SetLong(tile + 0xC, std::bit_cast<std::uint32_t>(screen_fill::Top(rows)));
     mode_flow::SetLong(tile + 0x14, std::bit_cast<std::uint32_t>(320.0f + 2 * wide));   // 0x43A00000, 320.0f
-    mode_flow::SetLong(tile + 0x18, std::bit_cast<std::uint32_t>(240.0f + 2 * Widescreen_Rows(wide)));
+    mode_flow::SetLong(tile + 0x18, std::bit_cast<std::uint32_t>(240.0f + rows - screen_fill::Top(rows)));
     mode_flow::g.set_semi(tile, semi & 0xFF);
     mode_flow::g.commit(slot, 0x1C);
     *level = static_cast<short>(static_cast<std::uint16_t>(*level) + static_cast<std::uint16_t>(step));

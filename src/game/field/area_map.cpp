@@ -55,7 +55,7 @@
 #include "game/scenario_harness.h"
 #include "game/text_advance.h"
 #include "game/wide_rand.h"
-#include "game/widescreen.h"
+#include "game/screen_fill.h"
 #include "game/world_map.h"
 #include "game/world_map_callees.h"
 #include "hook/code_bytes.h"
@@ -2768,9 +2768,9 @@ extern "C" void __cdecl AreaMap_DrawBackdrop(const unsigned char* entry) {
     const float right = 320.0f + wide;
     const int rows = Widescreen_Rows(wide);
     SetFloat(quad + 0x8, left);
-    SetFloat(quad + 0xC, 0.0f - rows);
+    SetFloat(quad + 0xC, screen_fill::Top(rows));
     SetFloat(quad + 0x18, right);
-    SetFloat(quad + 0x1C, 0.0f - rows);
+    SetFloat(quad + 0x1C, screen_fill::Top(rows));
     SetFloat(quad + 0x28, left);
     SetFloat(quad + 0x2C, 240.0f + rows);
     SetFloat(quad + 0x38, right);

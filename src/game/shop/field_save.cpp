@@ -27,7 +27,7 @@
 #include "game/shop_states_callees.h"
 #include "game/sound_in.h"
 #include "game/title_menu.h"
-#include "game/widescreen.h"
+#include "game/screen_fill.h"
 #include "game/yes_no_layout.h"
 #include "hook/detour.h"
 #include "hook/log.h"
@@ -1012,9 +1012,10 @@ extern "C" void __cdecl Menu_DrawBlackScreen(void) {
     auto* const t = rv::As<records::GpuTile>(p);   // a TILE: Gpu_SetTile's packet
     const float wide = static_cast<float>(Widescreen_Live());   // DIV-0041: the black covers a wide picture whole
     t->x = 0.0f - wide;   // not -wide: that is -0.0f when wide is 0
-    t->y = 0.0f - Widescreen_Rows(wide);
+    const int rows = Widescreen_Rows(wide);
+    t->y = screen_fill::Top(rows);
     t->w = 320.0f + 2 * wide;
-    t->h = 240.0f + 2 * Widescreen_Rows(wide);
+    t->h = 240.0f + rows - screen_fill::Top(rows);
     t->r = 0;
     t->g = 0;
     t->b = 0;

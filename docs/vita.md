@@ -457,3 +457,30 @@ The 00.90 release without the diagnostic repeated the four legs at
 57–60, 44–46, 30 and 58–60 FPS. Game logic stayed at 30 ticks per
 second. The save and settings matched their backups after the test.
 No new crash dump appeared.
+
+### Full-screen shades in the expanded view (2027-01-02)
+
+In chapter 1, `Scena01_Scene08` sets counter 2 to 3 and changes to
+area 23. The area setup calls `PlaceEffect(0x11)` for the mountain
+cabin. `EffectKind11_DrawShade` used a black quad from y=0 to 320.
+The Vita view starts at y=-16. Other effects used tiles from y=0 to
+240, so they also missed the bottom 16 rows.
+
+An isolated Vita test recorded the cabin quad and `BattleLoss_DrawBlack`
+tile at startup. It drew each over white with a fixed blend and read the
+framebuffer. It compared the old edges, the exact view bounds and the
+corrected edges using the same vertices. This tested coverage without
+replaying the chapter or changing the save. Encounters were off.
+
+| Uncovered pixels | Old edges | View bounds | Corrected |
+|---|---:|---:|---:|
+| Cabin shade, 480 × 272 | 7,680 | 0 | 0 |
+| Cabin shade, 960 × 544 | 31,680 | 960 | 0 |
+| Black tile, 480 × 272 | 15,360 | 0 | 0 |
+| Black tile, 960 × 544 | 61,440 | 960 | 0 |
+
+At 2×, the vertex shader's half-pixel offset placed the top edge on
+the first row of samples. The GPU excluded that row. The fills now
+start one native pixel above the view and keep their bottom edges.
+The ARM overlay probe checks the packet bounds, the y=120 join of
+two-part gradients and the unchanged partial gradient of effect `0x12`.

@@ -1346,18 +1346,7 @@ extern "C" void __cdecl Gfx_DrawSunsetGlow(void) {
     unsigned char* const quad = Gfx_PacketNext;
     area_backdrop::g.set_poly_f4(quad);
     area_backdrop::g.set_semi(quad, 1);
-    const float wide = static_cast<float>(Widescreen_Live());
-    const float left = 0.0f - wide;   // not -wide: -0.0f when wide is 0
-    const float right = 320.0f + wide;
-    const int rows = Widescreen_Rows(wide);
-    SetFloat(quad + 0x8, left);
-    SetFloat(quad + 0xC, 0.0f - rows);
-    SetFloat(quad + 0x14, right);
-    SetFloat(quad + 0x18, 0.0f - rows);
-    SetFloat(quad + 0x20, left);
-    SetFloat(quad + 0x24, 240.0f + rows);
-    SetFloat(quad + 0x2C, right);
-    SetFloat(quad + 0x30, 240.0f + rows);
+    screen_fill::F4(quad);
     std::int16_t step;
     std::memcpy(&step, Sprite_Current + 0x2E, sizeof step);
     quad[5] = 0;

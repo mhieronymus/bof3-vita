@@ -1041,8 +1041,10 @@ static void BattleTileBounds(unsigned size, int& x, int& w, int& y, int& h) {
     Widescreen_BattleTile(size, x, w);
     if (size != kWidescreenFullFrameTile) return;
     const int rows = Widescreen_Rows(Widescreen_Fill());
-    if (y == 0) y = -rows;
-    h += 2 * rows;
+    // These bounds are integral. Round the extra top pixel outwards.
+    const int extra = rows && y == 0 ? 1 : 0;
+    if (y == 0) y = -rows - extra;
+    h += 2 * rows + extra;
 }
 
 // original 0x4446E0 (PSX 0x801D997C, gap44): BattleWin_DrawTile's tile (s16 x,

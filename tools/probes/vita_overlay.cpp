@@ -35,6 +35,7 @@ static float Read(const unsigned char* p) {
 }
 
 static void Check(int pad, int rows) {
+    const float top = rows ? -16.5f : 0.0f;
     Gfx_PacketNext = pool;
     EffectKind11_DrawShade();
     const auto* p = pool + 12;
@@ -43,16 +44,20 @@ static void Check(int pad, int rows) {
         const auto* v = p + 16*i;
         if (v[4] || v[5] || v[6] || Read(v+16) != 0.01f) Finish(2);
         if (Read(v+8) != (i & 1 ? 320+pad : -pad)) Finish(3);
-        if (Read(v+12) != (i < 2 ? -rows : 320)) Finish(4);
+        if (Read(v+12) != (i < 2 ? top : 320)) Finish(4);
     }
 
     Gfx_PacketNext = pool;
     EffectKind38_DrawTint();
     if (p[7] != 0x62 || p[4] != 10 || p[5] != 20 || p[6] != 30) Finish(5);
     if ((!pad && std::bit_cast<unsigned>(Read(p+8))) || (!rows && std::bit_cast<unsigned>(Read(p+12)))) Finish(13);
-    for (int scale = 1; scale <= 2; ++scale) {
-        if ((Read(p+8)+pad)*scale != 0 || (Read(p+12)+rows)*scale != 0) Finish(6);
-        if (Read(p+20)*scale != (320+2*pad)*scale || Read(p+24)*scale != (240+2*rows)*scale) Finish(7);
+    if (Read(p+8) != -pad || Read(p+12) != top) Finish(6);
+    if (Read(p+20) != 320+2*pad || Read(p+12)+Read(p+24) != 240+rows) Finish(7);
+    // The FBO excludes the top edge when it falls on the first sample.
+    // The shader adds 0.5 in 2x coordinates before the viewport scales them.
+    if (rows) for (int scale = 1; scale <= 2; ++scale) {
+        const float first = (Read(p+12)+rows+0.25f)*scale;
+        if (first >= 0.5f || first+Read(p+24)*scale < 272*scale-0.5f) Finish(14);
     }
 
     Gfx_PacketNext = pool;
@@ -62,16 +67,16 @@ static void Check(int pad, int rows) {
     Gfx_PacketNext = pool;
     EffectKindAA_DrawFill(127);
     const auto* lower = p + 0x44;
-    if (Read(p+12) != -rows || Read(p+44) != 120 || Read(lower+12) != 120 || Read(lower+44) != 240+rows) Finish(9);
+    if (Read(p+12) != top || Read(p+44) != 120 || Read(lower+12) != 120 || Read(lower+44) != 240+rows) Finish(9);
 
     const int right = (rows ? 320 : 319) + pad;
     const int bottom = rows ? 256 : 239;
     screen_fill::F4(pool, 319, 239);
-    if (Read(pool+8) != -pad || Read(pool+12) != -rows || Read(pool+44) != right || Read(pool+48) != bottom) Finish(10);
+    if (Read(pool+8) != -pad || Read(pool+12) != top || Read(pool+44) != right || Read(pool+48) != bottom) Finish(10);
     screen_fill::G4(pool, 319, 0, 239, true);
-    if (Read(pool+8) != right || Read(pool+12) != -rows || Read(pool+56) != -pad || Read(pool+60) != bottom) Finish(11);
+    if (Read(pool+8) != right || Read(pool+12) != top || Read(pool+56) != -pad || Read(pool+60) != bottom) Finish(11);
     screen_fill::Tile(pool, 960);
-    if (Read(pool+20) != 960 || Read(pool+12) != -rows || Read(pool+24) != 240+2*rows) Finish(12);
+    if (Read(pool+20) != 960 || Read(pool+12) != top || Read(pool+24) != 240+rows-top) Finish(12);
 }
 
 extern "C" void _start() {

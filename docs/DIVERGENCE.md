@@ -21125,8 +21125,10 @@ designed in rather than bolted on.
   `0x11` when counter 2 is 3 (`scena_01_2.cpp`). Its black quad starts
   at y=0 and ends at 320. DIV-0041 extended its sides. In the 480 by
   272 view, the first 16 rows still showed through. `screen_fill.h`
-  now starts full-screen shades at y=-16 and extends 240-row tiles and
-  quads to y=256. It keeps existing overscan and the y=120 join of
+  now extends 240-row tiles and quads to y=256 and starts full-screen
+  shades at y=-16.5. The extra native pixel covers the first sample
+  after the shader's half-pixel offset. Integer battle tiles round the
+  top out to -17. This keeps existing overscan and the y=120 join of
   two-part flashes. Fills with last-pixel corners (319, 239) reach
   the outer edges in this view. The effect builders select these bounds.
   Partial gradients, textured copies, masks and 240-row views keep
