@@ -12,7 +12,7 @@
 #include "game/record_views.h"
 #include "game/records.h"
 #include "game/records_gpu.h"
-#include "game/widescreen.h"
+#include "game/screen_fill.h"
 #include "hook/detour.h"
 #include "hook/log.h"
 
@@ -223,24 +223,16 @@ S25_EXPORT void __cdecl SpellRagnarok_FadeOut(void) {
 // (the PSP's rule for its 319-wide fills, -32..351); 0..319 while the fills
 // are unarmed, so the fuzz compares the original's.
 S25_EXPORT void __cdecl SpellRagnarok_DrawScreenTint(void) {
-    constexpr std::int32_t k120 = 0x42F00000, k359 = 0x43B38000;   // 120.0f, 359.0f
-    const auto x0 = std::bit_cast<std::int32_t>(Widescreen_FillX());
-    const auto k319 = std::bit_cast<std::int32_t>(Widescreen_FillRight(319.0f));
     MH_CALL(Gpu_SetDrawMode)(Gfx_PacketNext, 0, 1, 0x35, 0);
     MH_CALL(Gfx_CommitPrim)(1, 0xC);
     const unsigned char* const sc = Sprite_Current;
     unsigned char* p = Gfx_PacketNext;
     SetWord(S(4), sc[9] * 15u);
     SetWord(S(4), sc[0xA] * 15u);
-    const std::int32_t corners[2][8] = {{x0, 0, k319, 0, x0, k120, k319, k120},
-                                        {x0, k120, k319, k120, x0, k359, k319, k359}};
-    for (const auto& c : corners) {
+    for (unsigned half = 0; half < 2; ++half) {
         MH_CALL(Gpu_SetPolyG4)(p);
         MH_CALL(Gpu_SetSemiTrans)(p, 1);
-        for (unsigned k = 0; k < 4; ++k) {
-            SetLong(p + 8 + 0x10 * k, c[2 * k]);
-            SetLong(p + 0xC + 0x10 * k, c[2 * k + 1]);
-        }
+        screen_fill::G4(p, 319, half ? 120 : 0, half ? 359 : 120);
         for (unsigned o : {4u, 5u, 6u, 0x14u, 0x15u, 0x16u, 0x24u, 0x25u, 0x26u, 0x34u, 0x35u, 0x36u}) p[o] = S(4)[0];
         MH_CALL(Gfx_CommitPrim)(1, 0x44);
         p = Gfx_PacketNext;

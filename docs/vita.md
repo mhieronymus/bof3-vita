@@ -1,6 +1,6 @@
 # PlayStation Vita
 
-**Status:** IN PROGRESS (2027-01-01). Experimental native ARMv7 build,
+**Status:** IN PROGRESS (2027-01-02). Experimental native ARMv7 build,
 title ID `BOF3XVITA`. **v0.9** (`00.90` on Vita) means the tested cases
 run at 30 FPS and a full playthrough is pending. Earlier test builds used
 01.xx numbers. The German PlayStation edition reached the title
@@ -163,6 +163,19 @@ arm-vita-eabi-g++ -std=c++20 -Os -ffreestanding -fomit-frame-pointer \
   -Isrc -Wl,--gc-sections,-Ttext=0x20000,-e,_start tools/probes/vita_draw.cpp \
   build-vita/d3d.probe.o build-vita/d3d_lines.probe.o -lm -lc -lgcc -o build-vita/draw
 qemu-arm -cpu cortex-a9 build-vita/draw
+
+# Check full-screen fills with the game's GPU packet builders.
+for f in platform/gpu platform/gpu_2 platform/widescreen effect/effect_kind_{11,38,a8}; do
+  arm-vita-eabi-objcopy -R '.init_array*' -R '.ARM.exidx*' -R '.ARM.extab*' \
+    build-vita/CMakeFiles/bof3x.dir/src/game/$f.cpp.obj build-vita/${f##*/}.probe.o
+done
+arm-vita-eabi-g++ -std=c++20 -Os -ffreestanding -fomit-frame-pointer \
+  -fno-unwind-tables -fno-exceptions -nostdlib -static -mthumb \
+  -DBOF3X_VITA=1 -DBOF3X_BASED=1 -D__cdecl= -D__stdcall= -Ibuild-vita/gen \
+  -Isrc -Wl,--gc-sections,-Ttext=0x20000,-e,_start tools/probes/vita_overlay.cpp \
+  build-vita/{gpu,gpu_2,widescreen,effect_kind_11,effect_kind_38,effect_kind_a8}.probe.o \
+  -lc -lgcc -o build-vita/overlay
+qemu-arm -cpu cortex-a9 build-vita/overlay
 
 # Test the battle ability window with a synthetic party and message pool.
 arm-vita-eabi-g++ -std=c++20 -Os -ffunction-sections -fdata-sections \

@@ -13,7 +13,7 @@
 #include "game/record_views.h"
 #include "game/records.h"
 #include "game/scenario_harness.h"
-#include "game/widescreen.h"
+#include "game/screen_fill.h"
 #include "hook/detour.h"
 #include "hook/log.h"
 
@@ -167,20 +167,7 @@ extern "C" void __cdecl EffectKind96_Pulse(void) {
     SH_CALL(Gfx_CommitPrim)(6, 0xC);
     unsigned char* const prim = Gfx_PacketNext;
     SH_CALL(Gpu_SetPolyG4)(prim);
-    constexpr U k320 = 0x43A00000u;   // 320.0f
-    // DIV-0041: the left corners at Widescreen_FillX(), the right at 320 + the
-    // columns, as EffectKind18Sub36_Pulse; (0, 320) narrow or unarmed. The y
-    // corners stay Capcom's 0 and 320.
-    const U left = std::bit_cast<U>(Widescreen_FillX());
-    const U right = std::bit_cast<U>(Widescreen_FillRight(320.0f));   // 0x43A00000, 320.0f narrow
-    SetUL(prim + 8, left);
-    SetUL(prim + 0xC, 0);
-    SetUL(prim + 0x18, right);
-    SetUL(prim + 0x1C, 0);
-    SetUL(prim + 0x28, left);
-    SetUL(prim + 0x2C, k320);
-    SetUL(prim + 0x38, right);
-    SetUL(prim + 0x3C, k320);
+    screen_fill::G4(prim, 320, 0, 320);
     for (const U corner : {0x4u, 0x14u, 0x24u, 0x34u}) {
         const unsigned char level = Effect4d_Kind96Shade;
         prim[corner] = level;

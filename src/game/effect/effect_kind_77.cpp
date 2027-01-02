@@ -13,7 +13,7 @@
 #include "game/record_views.h"
 #include "game/records.h"
 #include "game/scenario_harness.h"
-#include "game/widescreen.h"
+#include "game/screen_fill.h"
 #include "hook/detour.h"
 #include "hook/log.h"
 
@@ -51,8 +51,6 @@ U AddressOf(const void* p) { return Low32(p); }
 
 unsigned char* P(U a) { return Wide(unsigned char*, a); }
 
-void SetBits(unsigned char* to, U bits) { std::memcpy(to, &bits, 4); }
-
 using Handler = scenario_harness::Handler;
 
 // mov ecx, [Sprite_Current]; xor eax, eax; mov al, [ecx + n]; jmp [table + eax * 4]:
@@ -68,8 +66,6 @@ void Dispatch(const char* who, U table, unsigned entries, unsigned byte) {
     CodeFn(Handler, UL(table + 4 * state))();
 }
 
-constexpr U kFloat320 = 0x43A00000u;   // 320.0f
-
 // The full-screen quad of kinds 0x76, 0x79, 0x7A, 0x7B and 0x7C: a draw mode
 // (page Gpu_GetTPage(2, abr, 0x140, 0x140), dtd 1) committed (6, 0xC); a POLY_G4
 // over (0, 0) - (320, 320), its four vertices' red `shade` (read from `cell`
@@ -81,19 +77,7 @@ void FullScreen(unsigned abr, const unsigned char* cell) {
     SH_CALL(Gfx_CommitPrim)(6, 0xC);
     unsigned char* const p = Gfx_PacketNext;
     SH_CALL(Gpu_SetPolyG4)(p);
-    // DIV-0041: the left corners at Widescreen_FillX(), the right at 320 + the
-    // columns (EffectKind96_Pulse's rule); (0, 320) narrow or unarmed. The y
-    // corners stay Capcom's 0 and 320.
-    const U left = std::bit_cast<U>(Widescreen_FillX());
-    const U right = std::bit_cast<U>(Widescreen_FillRight(320.0f));   // kFloat320 narrow
-    SetBits(p + 8, left);
-    SetBits(p + 0xC, 0);
-    SetBits(p + 0x18, right);
-    SetBits(p + 0x1C, 0);
-    SetBits(p + 0x28, left);
-    SetBits(p + 0x2C, kFloat320);
-    SetBits(p + 0x38, right);
-    SetBits(p + 0x3C, kFloat320);
+    screen_fill::G4(p, 320, 0, 320);
     p[0x14] = cell ? *cell : 0;
     p[4] = cell ? *cell : 0;
     p[0x15] = 0;

@@ -14,7 +14,7 @@
 #include "game/record_views.h"
 #include "game/records.h"
 #include "game/scenario_harness.h"
-#include "game/widescreen.h"
+#include "game/screen_fill.h"
 #include "hook/detour.h"
 #include "hook/log.h"
 
@@ -143,12 +143,8 @@ extern "C" void __cdecl EffectKind46_DrawFlash(void) {
     SH_CALL(Gpu_SetTile)(p);
     p[4] = S()[0x5D];
     p[5] = S()[0x5E];
-    const unsigned char blue = S()[0x5F];
-    SetLong(p + 8, std::bit_cast<std::int32_t>(Widescreen_FillX()));   // DIV-0041: (-53, 0) 426 wide under the wide picture
-    p[6] = blue;
-    SetLong(p + 0xC, 0);
-    SetUL(p + 0x14, std::bit_cast<std::uint32_t>(Widescreen_FillWidth()));   // 0x43A00000, 320.0f narrow
-    SetUL(p + 0x18, 0x43700000u);   // 240.0f
+    p[6] = S()[0x5F];
+    screen_fill::Tile(p);
     SH_CALL(Gpu_SetSemiTrans)(p, 1);
     SH_CALL(Gpu_SetShadeTex)(p, 0);
     SH_CALL(Gfx_CommitPrim)(5, 0x1C);

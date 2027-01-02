@@ -17,7 +17,7 @@
 #include "game/rest_3f.h"
 #include "game/rest_3f_callees.h"
 #include "game/scenario_harness.h"
-#include "game/widescreen.h"
+#include "game/screen_fill.h"
 #include "hook/detour.h"
 #include "hook/log.h"
 
@@ -547,20 +547,11 @@ extern "C" void __cdecl EffectKindA9_DrawDisc(unsigned rx, unsigned ry, unsigned
 // self-test compares those).
 extern "C" void __cdecl EffectKindAA_DrawFill(unsigned shade) {
     DrawMode(1, 0x380, 0x100, 1, 7);
-    const U left = std::bit_cast<U>(Widescreen_FillX());                                 // DIV-0041: -53 wide, 0 narrow
-    const U right = std::bit_cast<U>(320.0f + static_cast<float>(Widescreen_Fill()));    // 0x43A00000, 320.0f narrow
     const unsigned char c = static_cast<unsigned char>(shade);
     unsigned char* p = Gfx_PacketNext;
     SH_CALL(Gpu_SetPolyG4)(p);
     SH_CALL(Gpu_SetSemiTrans)(p, 0);
-    SetUL(p + 8, left);
-    SetUL(p + 0xC, 0);
-    SetUL(p + 0x18, right);
-    SetUL(p + 0x1C, 0);
-    SetUL(p + 0x28, left);
-    SetUL(p + 0x2C, 0x42F00000u);   // 120.0f
-    SetUL(p + 0x38, right);
-    SetUL(p + 0x3C, 0x42F00000u);
+    screen_fill::G4(p, 320, 0, 120);
     p[4] = 0;
     p[5] = 0;
     p[6] = 0;
@@ -577,14 +568,7 @@ extern "C" void __cdecl EffectKindAA_DrawFill(unsigned shade) {
     p = Gfx_PacketNext;
     SH_CALL(Gpu_SetPolyG4)(p);
     SH_CALL(Gpu_SetSemiTrans)(p, 0);
-    SetUL(p + 8, left);
-    SetUL(p + 0x2C, 0x43700000u);   // 240.0f
-    SetUL(p + 0x3C, 0x43700000u);
-    SetUL(p + 0xC, 0x42F00000u);
-    SetUL(p + 0x18, right);
-    SetUL(p + 0x1C, 0x42F00000u);
-    SetUL(p + 0x28, left);
-    SetUL(p + 0x38, right);
+    screen_fill::G4(p, 320, 120, 240);
     p[4] = c;
     p[5] = 0;
     p[6] = 0;

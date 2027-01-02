@@ -12,7 +12,7 @@
 #include "game/move_script_bytes.h"
 #include "game/record_views.h"
 #include "game/records.h"
-#include "game/widescreen.h"
+#include "game/screen_fill.h"
 #include "hook/detour.h"
 #include "hook/log.h"
 #include "input/sigma.h"
@@ -242,12 +242,8 @@ extern "C" void __cdecl BattleLoss_DrawPanels(unsigned shade) {
 extern "C" void __cdecl BattleLoss_DrawBlack(void) {
     DrawMode(0, 0, 0x3C0, 0, 2);
     unsigned char* const p = Packet();
-    auto* const tile = rv::As<records::GpuTile>(p);  // a TILE: Gpu_SetTile
     BH_CALL(Gpu_SetTile)(p);
-    rv::Store<float>(tile->x, Widescreen_FillX());
-    rv::Store<float>(tile->y, std::bit_cast<float>(0));
-    rv::Store<float>(tile->w, Widescreen_FillWidth());   // 0x43A00000 narrow
-    rv::Store<float>(tile->h, std::bit_cast<float>(0x43700000));
+    screen_fill::Tile(p);
     Rgb(p, 4, 0);
     BH_CALL(Gfx_CommitPrim)(2, 0x1C);
 }

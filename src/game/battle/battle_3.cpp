@@ -27,7 +27,7 @@
 #include "game/records.h"
 #include "game/rest_3b_callees.h"
 #include "game/text_pairs.h"
-#include "game/widescreen.h"
+#include "game/screen_fill.h"
 #include "hook/detour.h"
 #include "hook/log.h"
 #include "input/sigma.h"
@@ -1028,11 +1028,7 @@ extern "C" __attribute__((disable_tail_calls)) void __cdecl Battle_DrawLabel(int
 // past the right edge); 0 while the fills are unarmed, as the fuzz compares.
 extern "C" void __cdecl BattleWin_DimScreen(void) {
     unsigned char* const p = TileHead();
-    auto* const tile = rv::As<records::GpuTile>(p);  // TileHead started it with Gpu_SetTile
-    rv::Store<float>(tile->x, Widescreen_FillX());
-    rv::Store<float>(tile->y, std::bit_cast<float>(0));
-    move_script::SetLong(p + 0x14, 0x44700000);   // 960.0f
-    move_script::SetLong(p + 0x18, 0x43700000);   // 240.0f
+    screen_fill::Tile(p, 960);
     p[4] = 0x28;
     p[5] = 0x28;
     p[6] = 0x28;

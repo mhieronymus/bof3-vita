@@ -10,7 +10,7 @@
 #include "game/move_script_bytes.h"
 #include "game/record_views.h"
 #include "game/records.h"
-#include "game/widescreen.h"
+#include "game/screen_fill.h"
 #include "hook/detour.h"
 #include "hook/log.h"
 
@@ -129,12 +129,6 @@ void DrawMode(unsigned tpage, unsigned layer) {
     MH_CALL(Gpu_SetDrawMode)(Gfx_PacketNext, 0, 1, tpage, 0);
     MH_CALL(Gfx_CommitPrim)(layer, 0xC);
 }
-
-constexpr std::uint32_t kF0 = 0;             // 0.0f
-
-constexpr std::uint32_t kF240 = 0x43700000;  // 240.0f
-
-void PutU32(unsigned char* at, std::uint32_t v) { SetLong(at, static_cast<std::int32_t>(v)); }
 
 }  // namespace
 
@@ -421,10 +415,7 @@ S06_EXPORT void __cdecl Magic020_DrawFade(void) {
     unsigned char* const p = Gfx_PacketNext;
     MH_CALL(Gpu_SetTile)(p);
     MH_CALL(Gpu_SetSemiTrans)(p, 1);
-    PutU32(p + 0xC, kF0);
-    PutU32(p + 8, std::bit_cast<std::uint32_t>(Widescreen_FillX()));   // DIV-0041: (-53, 0) 426 wide under the wide picture
-    PutU32(p + 0x14, std::bit_cast<std::uint32_t>(Widescreen_FillWidth()));   // kF320 narrow
-    PutU32(p + 0x18, kF240);
+    screen_fill::Tile(p);
     const unsigned grey = (static_cast<unsigned>(Sc()[9]) * 15u) & 0xFFFF;
     SetWord(Mem(::bof3::Img(kShade.v)), grey);
     p[4] = static_cast<unsigned char>(grey);

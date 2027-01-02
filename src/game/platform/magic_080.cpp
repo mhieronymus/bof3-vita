@@ -35,7 +35,7 @@
 #include "game/scenario_harness.h"
 #include "game/shell.h"
 #include "game/shell_callees.h"
-#include "game/widescreen.h"
+#include "game/screen_fill.h"
 #include "game/win_main.h"
 #include "hook/cpu_context.h"
 #include "hook/detour.h"
@@ -1322,20 +1322,9 @@ extern "C" void __cdecl Gfx_DrawSkyGradient(unsigned r, unsigned g_, unsigned b)
     area_backdrop::g.commit(7, 0xC);
     unsigned char* const quad = Gfx_PacketNext;
     area_backdrop::g.set_poly_g4(quad);
-    const float wide = static_cast<float>(Widescreen_Live());
-    const float left = 0.0f - wide;   // not -wide: -0.0f when wide is 0
-    const float right = 319.0f + wide;
-    const int rows = Widescreen_Rows(wide);
-    SetFloat(quad + 0x2C, 239.0f + rows);
-    SetFloat(quad + 0x3C, 239.0f + rows);
+    screen_fill::G4(quad, 319, 0, 239);
     quad[0x14] = quad[4] = static_cast<unsigned char>(r);
     quad[0x15] = quad[5] = static_cast<unsigned char>(g_);
-    SetFloat(quad + 0x8, left);
-    SetFloat(quad + 0xC, 0.0f - rows);
-    SetFloat(quad + 0x18, right);
-    SetFloat(quad + 0x1C, 0.0f - rows);
-    SetFloat(quad + 0x28, left);
-    SetFloat(quad + 0x38, right);
     quad[0x16] = quad[6] = static_cast<unsigned char>(b);
     quad[0x34] = quad[0x24] = 0;
     quad[0x35] = quad[0x25] = 0;

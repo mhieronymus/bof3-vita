@@ -13,7 +13,7 @@
 #include "game/scena_sc15.h"
 #include "game/scena_sc15_callees.h"
 #include "game/scenario_harness.h"
-#include "game/widescreen.h"
+#include "game/screen_fill.h"
 #include "hook/detour.h"
 #include "hook/log.h"
 #include "hook/task_yield.h"
@@ -760,10 +760,7 @@ SC15_EXPORT void __cdecl Scena17_DrawFade(unsigned on, unsigned level) {
         SH_CALL(Gpu_SetTile)(p);
         SH_CALL(Gpu_SetSemiTrans)(p, 1);
         Rgb(p, 4, static_cast<unsigned char>(c << 1));
-        SetL(p + 8, std::bit_cast<std::uint32_t>(Widescreen_FillX()));   // DIV-0041: (-53, 0) 426 wide under the wide picture
-        SetL(p + 0xC, 0);
-        SetL(p + 0x14, std::bit_cast<std::uint32_t>(Widescreen_FillWidth()));   // 0x43A00000, 320.0f narrow
-        SetL(p + 0x18, 0x43700000);
+        screen_fill::Tile(p);
         Commit(2, 0x1C);
     }
     DrawMode(0x12B, 0);

@@ -10,7 +10,7 @@
 #include "game/record_views.h"
 #include "game/records.h"
 #include "game/scenario_harness.h"
-#include "game/widescreen.h"
+#include "game/screen_fill.h"
 #include "hook/detour.h"
 #include "hook/log.h"
 
@@ -298,16 +298,7 @@ extern "C" void __cdecl EffectKind18Sub36_Pulse(void) {
     unsigned char* const p = Gfx_PacketNext;
     SH_CALL(Gpu_SetPolyF4)(p);
     SH_CALL(Gpu_SetSemiTrans)(p, 1);
-    const U left = std::bit_cast<U>(Widescreen_FillX());                                 // DIV-0041: -53 wide, 0 narrow
-    const U right = std::bit_cast<U>(320.0f + static_cast<float>(Widescreen_Fill()));    // 0x43A00000, 320.0f narrow
-    SetUL(p + 8, left);
-    SetUL(p + 0xC, 0);
-    SetUL(p + 0x14, right);
-    SetUL(p + 0x18, 0);
-    SetUL(p + 0x20, left);
-    SetUL(p + 0x24, 0x43700000u);   // 240.0f
-    SetUL(p + 0x2C, right);
-    SetUL(p + 0x30, 0x43700000u);
+    screen_fill::F4(p);
     p[4] = 0;
     p[5] = 0x30;
     const unsigned step = S()[2];

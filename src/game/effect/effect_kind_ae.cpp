@@ -20,7 +20,7 @@
 #include "game/rest_3g.h"
 #include "game/rest_3g_callees.h"
 #include "game/scenario_harness.h"
-#include "game/widescreen.h"
+#include "game/screen_fill.h"
 #include "hook/code_bytes.h"
 #include "hook/detour.h"
 #include "hook/log.h"
@@ -662,10 +662,7 @@ extern "C" void __cdecl EffectKindAF_DrawScreen(unsigned shade) {
     SH_CALL(Gpu_SetTile)(p);
     SH_CALL(Gpu_SetSemiTrans)(p, 1);
     const unsigned char c = static_cast<unsigned char>(shade);
-    SetBits(p + 8, std::bit_cast<U>(Widescreen_FillX()));   // DIV-0041: (-53, 0) 426 wide under the wide picture
-    SetUL(p + 0xC, 0);
-    SetBits(p + 0x14, std::bit_cast<U>(Widescreen_FillWidth()));   // 0x43A00000, 320.0f narrow
-    SetBits(p + 0x18, 0x43700000u);   // 240.0f
+    screen_fill::Tile(p);
     p[4] = c;
     p[5] = 0;
     p[6] = 0;

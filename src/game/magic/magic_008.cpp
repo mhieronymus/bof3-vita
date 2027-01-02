@@ -10,7 +10,7 @@
 #include "game/move_script_bytes.h"
 #include "game/record_views.h"
 #include "game/records.h"
-#include "game/widescreen.h"
+#include "game/screen_fill.h"
 #include "hook/detour.h"
 #include "hook/log.h"
 
@@ -22,8 +22,6 @@ namespace at = magic_harness::at;
 
 namespace {
 
-using move_script::SetLong;
-
 unsigned char* Sc() { return Sprite_Current; }
 
 // A draw-mode packet (tpage `tpage`, dithered) committed to layer `layer`.
@@ -31,14 +29,6 @@ void DrawMode(unsigned tpage, unsigned layer) {
     MH_CALL(Gpu_SetDrawMode)(Gfx_PacketNext, 0, 1, tpage, 0);
     MH_CALL(Gfx_CommitPrim)(layer, 0xC);
 }
-
-constexpr std::uint32_t kF0 = 0;             // 0.0f
-
-constexpr std::uint32_t kF120 = 0x42F00000;  // 120.0f
-
-constexpr std::uint32_t kF359 = 0x43B38000;  // 359.0f
-
-void PutU32(unsigned char* at, std::uint32_t v) { SetLong(at, static_cast<std::int32_t>(v)); }
 
 void PutRgb(unsigned char* at, unsigned char v) { at[0] = at[1] = at[2] = v; }
 
@@ -54,20 +44,9 @@ S06_EXPORT void __cdecl Magic008_DrawFlash(void) {
     DrawMode(0x35, 1);
     unsigned char* p = Gfx_PacketNext;
     const unsigned char shade = static_cast<unsigned char>(Sc()[9] << 4);
-    // DIV-0041: the flash over the wide frame, x Widescreen_FillX()..319 + the
-    // columns (the PSP's -32..351); 0..319 while the fills are unarmed.
-    const std::uint32_t left = std::bit_cast<std::uint32_t>(Widescreen_FillX());
-    const std::uint32_t right = std::bit_cast<std::uint32_t>(Widescreen_FillRight(319.0f));
     MH_CALL(Gpu_SetPolyG4)(p);
     MH_CALL(Gpu_SetSemiTrans)(p, 1);
-    PutU32(p + 8, left);
-    PutU32(p + 0xC, kF0);
-    PutU32(p + 0x18, right);
-    PutU32(p + 0x1C, kF0);
-    PutU32(p + 0x28, left);
-    PutU32(p + 0x2C, kF120);
-    PutU32(p + 0x38, right);
-    PutU32(p + 0x3C, kF120);
+    screen_fill::G4(p, 319, 0, 120);
     PutRgb(p + 4, 0x80);
     PutRgb(p + 0x14, 0x80);
     PutRgb(p + 0x24, shade);
@@ -76,14 +55,7 @@ S06_EXPORT void __cdecl Magic008_DrawFlash(void) {
     p = Gfx_PacketNext;
     MH_CALL(Gpu_SetPolyG4)(p);
     MH_CALL(Gpu_SetSemiTrans)(p, 1);
-    PutU32(p + 8, left);
-    PutU32(p + 0xC, kF120);
-    PutU32(p + 0x18, right);
-    PutU32(p + 0x1C, kF120);
-    PutU32(p + 0x28, left);
-    PutU32(p + 0x2C, kF359);
-    PutU32(p + 0x38, right);
-    PutU32(p + 0x3C, kF359);
+    screen_fill::G4(p, 319, 120, 359);
     PutRgb(p + 4, shade);
     PutRgb(p + 0x14, shade);
     PutRgb(p + 0x24, 0x80);

@@ -12,7 +12,7 @@
 #include "game/record_views.h"
 #include "game/records.h"
 #include "game/scenario_harness.h"
-#include "game/widescreen.h"
+#include "game/screen_fill.h"
 #include "hook/detour.h"
 #include "hook/log.h"
 
@@ -871,16 +871,7 @@ extern "C" void __cdecl EffectKind18Sub3F_WaitCue3B(void) { HoldUntil(at::kSub3F
 extern "C" void __cdecl EffectKind18Sub3F_WhiteOut(void) {
     unsigned char* const p = Gfx_PacketNext;
     SH_CALL(Gpu_SetPolyF4)(p);
-    const U left = std::bit_cast<U>(Widescreen_FillX());
-    const U right = std::bit_cast<U>(Widescreen_FillX() + Widescreen_FillWidth());   // 0x43A00000, 320.0f narrow
-    SetUL(p + 0x24, 0x43700000u);   // 240.0f
-    SetUL(p + 0x30, 0x43700000u);
-    SetUL(p + 0x8, left);
-    SetUL(p + 0xC, 0);
-    SetUL(p + 0x14, right);
-    SetUL(p + 0x18, 0);
-    SetUL(p + 0x20, left);
-    SetUL(p + 0x2C, right);
+    screen_fill::F4(p);
     p[4] = 0xFF;
     p[5] = 0xFF;
     p[6] = 0xFF;
@@ -923,20 +914,11 @@ extern "C" void __cdecl EffectKind18Sub3F_DrawSky(U colours) {
     SH_CALL(Gfx_CommitPrim)(6, 0xC);
     unsigned char* const p = Gfx_PacketNext;
     SH_CALL(Gpu_SetPolyG4)(p);
-    const U left = std::bit_cast<U>(Widescreen_FillX());
-    const U right = std::bit_cast<U>(Widescreen_FillX() + Widescreen_FillWidth());   // 0x43A00000, 320.0f narrow
-    SetUL(p + 0x2C, 0x43700000u);   // 240.0f
-    SetUL(p + 0x3C, 0x43700000u);
-    SetUL(p + 0x18, right);
-    SetUL(p + 0x38, right);
+    screen_fill::G4(p);
     const auto channel = [colours](unsigned shift) { return static_cast<unsigned char>(((colours >> shift) & 0x1F) << 3); };
     p[0x14] = p[4] = channel(0);
-    SetUL(p + 0x8, left);
     p[0x15] = p[5] = channel(5);
-    SetUL(p + 0xC, 0);
     p[0x16] = p[6] = channel(10);
-    SetUL(p + 0x1C, 0);
-    SetUL(p + 0x28, left);
     p[0x34] = p[0x24] = channel(16);
     p[0x35] = p[0x25] = channel(21);
     p[0x36] = p[0x26] = channel(26);

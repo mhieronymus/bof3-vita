@@ -12,7 +12,7 @@
 #include "game/record_views.h"
 #include "game/records.h"
 #include "game/records_gpu.h"
-#include "game/widescreen.h"
+#include "game/screen_fill.h"
 #include "hook/detour.h"
 #include "hook/log.h"
 
@@ -62,10 +62,6 @@ constexpr unsigned kGusts = 64;
 
 // kShardPool: now Magic225_ShardPool (symbols.toml). Magic225_ShardPool, 32
 constexpr unsigned kShards = 32;
-
-// The fills' bottom edge; their 319.0 right edges are Widescreen_FillRight
-// (DIV-0041).
-constexpr std::int32_t kBottom = 0x436F0000;   // 239.0f
 
 unsigned char* Sc() { return Sprite_Current; }
 
@@ -351,28 +347,7 @@ S38_EXPORT void __cdecl TempestFlash_Draw(void) {
     unsigned char* const p = Gfx_PacketNext;
     MH_CALL(Gpu_SetPolyG4)(p);
     MH_CALL(Gpu_SetSemiTrans)(p, 1);
-    // DIV-0041: x from Widescreen_FillX() to 319 + the columns (the PSP's
-    // -32..351); 0..319 while the fills are unarmed, as the fuzz compares.
-    const auto left = std::bit_cast<std::int32_t>(Widescreen_FillX());
-    const auto right = std::bit_cast<std::int32_t>(Widescreen_FillRight(319.0f));
-    if (Owner()[8] & 1) {
-        SetLong(p + 8, left);
-        SetLong(p + 0xC, 0);
-        SetLong(p + 0x18, right);
-        SetLong(p + 0x1C, 0);
-        SetLong(p + 0x28, left);
-        SetLong(p + 0x2C, kBottom);
-        SetLong(p + 0x38, right);
-    } else {
-        SetLong(p + 8, right);
-        SetLong(p + 0xC, 0);
-        SetLong(p + 0x18, left);
-        SetLong(p + 0x1C, 0);
-        SetLong(p + 0x28, right);
-        SetLong(p + 0x2C, kBottom);
-        SetLong(p + 0x38, left);
-    }
-    SetLong(p + 0x3C, kBottom);
+    screen_fill::G4(p, 319, 0, 239, !(Owner()[8] & 1));
     {
         const unsigned char n = Sc()[9];
         SetSD(8, n);
@@ -774,16 +749,7 @@ S38_EXPORT void __cdecl Magic225Veil_DrawShade(void) {
     MH_CALL(Gpu_SetPolyF4)(p);
     MH_CALL(Gpu_SetSemiTrans)(p, Sc()[0xB]);
     SetSD(0xC, (static_cast<std::uint32_t>(Sc()[0xA]) + 1) * 15);
-    const auto left = std::bit_cast<std::int32_t>(Widescreen_FillX());
-    const auto right = std::bit_cast<std::int32_t>(Widescreen_FillRight(319.0f));
-    SetLong(p + 8, left);
-    SetLong(p + 0xC, 0);
-    SetLong(p + 0x14, right);
-    SetLong(p + 0x18, 0);
-    SetLong(p + 0x20, left);
-    SetLong(p + 0x24, kBottom);
-    SetLong(p + 0x2C, right);
-    SetLong(p + 0x30, kBottom);
+    screen_fill::F4(p, 319, 239);
     p[4] = SB(0xC);
     p[5] = SB(0xC);
     p[6] = SB(0xC);

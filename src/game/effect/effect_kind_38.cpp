@@ -11,7 +11,7 @@
 #include "game/record_views.h"
 #include "game/records.h"
 #include "game/scenario_harness.h"
-#include "game/widescreen.h"
+#include "game/screen_fill.h"
 #include "hook/detour.h"
 #include "hook/log.h"
 
@@ -27,8 +27,6 @@ using move_script::At;
 
 using move_script::Long;
 
-using move_script::SetLong;
-
 using U = std::uint32_t;
 
 using Handler = void (__cdecl*)();
@@ -36,8 +34,6 @@ using Handler = void (__cdecl*)();
 unsigned char* Cur() { return Sprite_Current; }
 
 U UL(const unsigned char* p) { return static_cast<U>(Long(p)); }
-
-void SetUL(unsigned char* p, U v) { SetLong(p, static_cast<std::int32_t>(v)); }
 
 U Key(const void* p) { return Low32(p); }
 
@@ -165,12 +161,8 @@ extern "C" void __cdecl EffectKind38_DrawTint(void) {
     SH_CALL(Gpu_SetTile)(prim);
     prim[4] = Cur()[0x5D];
     prim[5] = Cur()[0x5E];
-    const unsigned char blue = Cur()[0x5F];
-    SetUL(prim + 8, std::bit_cast<std::uint32_t>(Widescreen_FillX()));   // DIV-0041: (-53, 0) 426 wide under the wide picture
-    prim[6] = blue;
-    SetUL(prim + 0xC, 0);
-    SetUL(prim + 0x14, std::bit_cast<std::uint32_t>(Widescreen_FillWidth()));   // 0x43A00000, 320.0f narrow
-    SetUL(prim + 0x18, 0x43700000u);   // 240.0f
+    prim[6] = Cur()[0x5F];
+    screen_fill::Tile(prim);
     SH_CALL(Gpu_SetSemiTrans)(prim, 1);
     SH_CALL(Gpu_SetShadeTex)(prim, 0);
     SH_CALL(Gfx_CommitPrim)(2, 0x1C);

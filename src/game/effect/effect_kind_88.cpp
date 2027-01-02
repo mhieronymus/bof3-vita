@@ -16,7 +16,7 @@
 #include "game/records.h"
 #include "game/scenario_harness.h"
 #include "game/sprite_draw.h"
-#include "game/widescreen.h"
+#include "game/screen_fill.h"
 #include "hook/detour.h"
 #include "hook/log.h"
 #include "input/sigma.h"
@@ -361,10 +361,7 @@ extern "C" void __cdecl EffectKind89_DrawTint(void) {
     t[4] = S()[0x5D];
     t[5] = S()[0x5E];
     t[6] = S()[0x5F];
-    SetUL(t + 8, std::bit_cast<std::uint32_t>(Widescreen_FillX()));   // DIV-0041: (-53, 0) 426 wide under the wide picture
-    SetUL(t + 0xC, 0);
-    SetUL(t + 0x14, std::bit_cast<std::uint32_t>(Widescreen_FillWidth()));   // 0x43A00000, 320.0f narrow
-    SetUL(t + 0x18, 0x43700000u);   // 240.0f
+    screen_fill::Tile(t);
     SH_CALL(Gpu_SetSemiTrans)(t, 1);
     SH_CALL(Gpu_SetShadeTex)(t, 0);
     SH_CALL(Gfx_CommitPrim)(3, 0x1C);

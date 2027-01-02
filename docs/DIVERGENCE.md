@@ -21121,13 +21121,24 @@ designed in rather than bolted on.
   steps tested against the random battle threshold to 100%, 75%, 50%, 25% or zero.
   The Cheat page retains EXP and Zenny. Play is offline; a loaded ranked run
   becomes Casual. See [vita.md](vita.md).
+- **Amendment (2027-01-02):** Chapter 1's area 23 cabin places effect
+  `0x11` when counter 2 is 3 (`scena_01_2.cpp`). Its black quad starts
+  at y=0 and ends at 320. DIV-0041 extended its sides. In the 480 by
+  272 view, the first 16 rows still showed through. `screen_fill.h`
+  now starts full-screen shades at y=-16 and extends 240-row tiles and
+  quads to y=256. It keeps existing overscan and the y=120 join of
+  two-part flashes. Fills with last-pixel corners (319, 239) reach
+  the outer edges in this view. The effect builders select these bounds.
+  Partial gradients, textured copies, masks and 240-row views keep
+  their previous geometry.
 - **Rationale:** show more of the field on the handheld and let the player
   reduce time spent travelling and fighting without changing scripted battles.
 - **Also in the PSX version?** Unknown.
 - **Verification:** `tools/probes/vita_options.cpp` checks dimensions, speeds
   and step scaling. `tools/probes/vita_interp.cpp` checks large frames, motion
   limits and the time budget. The ARM task, draw and battle probes passed
-  under QEMU. `tools/probes/vita_battle.cpp` checks the ability cursor,
+  under QEMU. `tools/probes/vita_overlay.cpp` checks the cabin shade, tint,
+  split gradient and other fill bounds. `tools/probes/vita_battle.cpp` checks the ability cursor,
   help text and confirmation with a nonzero image base.
   The German title and opening scenes ran on a Vita. See [vita.md](vita.md).
 - **Reversible?** Select 4:3, turn Fast Forward off and use normal Fight Speed

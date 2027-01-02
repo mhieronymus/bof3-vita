@@ -12,7 +12,7 @@
 #include "game/record_views.h"
 #include "game/records.h"
 #include "game/records_gpu.h"
-#include "game/widescreen.h"
+#include "game/screen_fill.h"
 #include "hook/detour.h"
 #include "hook/log.h"
 
@@ -74,12 +74,6 @@ void Dispatch(const std::uint32_t* table, unsigned entries, unsigned phase, cons
 
 // A draw-mode packet (tpage 0x35, dithered) at Gfx_PacketNext.
 void DrawMode(unsigned tpage) { MH_CALL(Gpu_SetDrawMode)(Gfx_PacketNext, 0, 1, tpage, 0); }
-
-// The raw floats of TimedBlow_DrawFlash's corners: 120.0 and 359.0 (its 319.0
-// is Widescreen_FillRight(319.0f), DIV-0041).
-constexpr std::int32_t kMiddle = 0x42F00000;
-
-constexpr std::int32_t kBottom = 0x43B38000;
 
 void Shade(unsigned char* p, unsigned k, unsigned char r, unsigned char g) {
     p[k] = r;
@@ -213,18 +207,9 @@ S34_EXPORT void __cdecl TimedBlow_DrawFlash(void) {
     unsigned char* p = Gfx_PacketNext;
     const auto edge = static_cast<unsigned char>(n * 0xCu);
     const auto mid = static_cast<unsigned char>(n * 6u);
-    const auto left = std::bit_cast<std::int32_t>(Widescreen_FillX());
-    const auto right = std::bit_cast<std::int32_t>(Widescreen_FillRight(319.0f));
     MH_CALL(Gpu_SetPolyG4)(p);
     MH_CALL(Gpu_SetSemiTrans)(p, 1);
-    SetLong(p + 0x18, right);
-    SetLong(p + 0x38, right);
-    SetLong(p + 8, left);
-    SetLong(p + 0xC, 0);
-    SetLong(p + 0x1C, 0);
-    SetLong(p + 0x28, left);
-    SetLong(p + 0x2C, kMiddle);
-    SetLong(p + 0x3C, kMiddle);
+    screen_fill::G4(p, 319, 0, 120);
     Shade(p, 4, 0xC0, 0x60);
     Shade(p, 0x14, 0xC0, 0x60);
     Shade(p, 0x24, edge, mid);
@@ -233,14 +218,7 @@ S34_EXPORT void __cdecl TimedBlow_DrawFlash(void) {
     p = Gfx_PacketNext;
     MH_CALL(Gpu_SetPolyG4)(p);
     MH_CALL(Gpu_SetSemiTrans)(p, 1);
-    SetLong(p + 0x2C, kBottom);
-    SetLong(p + 0x3C, kBottom);
-    SetLong(p + 8, left);
-    SetLong(p + 0xC, kMiddle);
-    SetLong(p + 0x18, right);
-    SetLong(p + 0x1C, kMiddle);
-    SetLong(p + 0x28, left);
-    SetLong(p + 0x38, right);
+    screen_fill::G4(p, 319, 120, 359);
     Shade(p, 4, edge, mid);
     Shade(p, 0x14, edge, mid);
     Shade(p, 0x24, 0xC0, 0x60);
